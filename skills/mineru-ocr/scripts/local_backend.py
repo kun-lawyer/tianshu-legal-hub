@@ -18,8 +18,9 @@ import urllib.request
 from pathlib import Path
 
 LOCAL_ROOT = Path.home() / ".mineru-local"
-VENV_PY = LOCAL_ROOT / "venv" / "Scripts" / "python.exe"
-KIT_EXE = LOCAL_ROOT / "venv" / "Scripts" / "mineru-kit.exe"
+_BIN = LOCAL_ROOT / "venv" / ("Scripts" if os.name == "nt" else "bin")
+VENV_PY = _BIN / ("python.exe" if os.name == "nt" else "python")
+KIT_EXE = _BIN / ("mineru-kit.exe" if os.name == "nt" else "mineru-kit")
 # 服务端 FileStore 把 blobs 缓存建在自己的工作目录下，不传 cwd 就会继承调用方，
 # 于是案件目录里冒出 blobs\（内含原件与识别结果的完整副本，还会被同步盘上传）
 STORE_DIR = LOCAL_ROOT / "store"
@@ -69,19 +70,15 @@ def ensure_server(log=lambda m: None) -> None:
     log("本地 MinerU 服务未运行，正在启动（首次加载模型约 2 分钟）...")
     env = dict(os.environ)
     env.setdefault("MINERU_MODEL_SOURCE", "modelscope")
-    # DETACHED_PROCESS 与 CREATE_NO_WINDOW 互斥，同时传会让进程留在调用方的
-    # 作业对象里、父进程一退出就被连带杀掉；单传 DETACHED_PROCESS 则会弹出一个
-    # 空的控制台窗口。CREATE_NO_WINDOW 配新进程组既隐藏窗口又能存活。
     cmd = [str(KIT_EXE), "api-server", "--host", HOST, "--port", str(PORT), "--tier", DEFAULT_TIER]
     STORE_DIR.mkdir(parents=True, exist_ok=True)
     kw = dict(env=env, cwd=str(STORE_DIR), stdin=subprocess.DEVNULL,
               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
-    hidden = (getattr(subprocess, "CREATE_NO_WINDOW", 0)
-              | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
-    try:
-        subprocess.Popen(cmd, creationflags=hidden, **kw)
-    except OSError:
-        subprocess.Popen(cmd, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0), **kw)
+    if os.name != "nt":
+        # macOS、Linux：新会话里起，调用方退出后服务照常常驻
+        subprocess.Popen(cmd, start_new_session=True, **kw)
+    else:
+        _spawn_windows(cmd, kw)
     deadline = time.time() + STARTUP_TIMEOUT
     while time.time() < deadline:
         if _alive():
@@ -89,6 +86,18 @@ def ensure_server(log=lambda m: None) -> None:
             return
         time.sleep(3)
     raise RuntimeError(f"本地服务 {STARTUP_TIMEOUT} 秒内未就绪")
+
+
+def _spawn_windows(cmd, kw) -> None:
+    # DETACHED_PROCESS 与 CREATE_NO_WINDOW 互斥，同时传会让进程留在调用方的
+    # 作业对象里、父进程一退出就被连带杀掉；单传 DETACHED_PROCESS 则会弹出一个
+    # 空的控制台窗口。CREATE_NO_WINDOW 配新进程组既隐藏窗口又能存活。
+    hidden = (getattr(subprocess, "CREATE_NO_WINDOW", 0)
+              | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+    try:
+        subprocess.Popen(cmd, creationflags=hidden, **kw)
+    except OSError:
+        subprocess.Popen(cmd, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0), **kw)
 
 
 _DATA_URI = re.compile(r"!\[([^\]]*)\]\(data:image/(\w+);base64,([A-Za-z0-9+/=\s]+)\)")

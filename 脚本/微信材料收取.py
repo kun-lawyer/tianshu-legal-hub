@@ -58,7 +58,6 @@ BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
 ZSTD = zstandard.ZstdDecompressor()
 V1, V2 = b'\x07\x08V1\x08\x07', b'\x07\x08V2\x08\x07'
 MAGIC = [(b'\xff\xd8\xff', 'jpg'), (b'\x89PNG', 'png'), (b'GIF8', 'gif'), (b'BM', 'bmp')]
-NO_WINDOW = 0x08000000
 BAD_CHARS = re.compile(r'[\\/:*?"<>|\s]+')
 
 
@@ -238,7 +237,7 @@ def locate_image(talker, ct, packed, xml=''):
     if (d / f'{n}.dat').exists():
         return d / f'{n}.dat', '', job if job['hd'] and (d / f'{n}_t.dat').exists() else None
     if (d / f'{n}_t.dat').exists():
-        return None, '只有缩略图：收取时自动在微信里点开原图', job
+        return None, '只有缩略图：' + ('收取时自动在微信里点开原图' if cfg.IS_WIN else '请先在微信里点开原图再收'), job
     return None, '本机没有这张图', None
 
 
@@ -390,9 +389,11 @@ def ffmpeg():
     exe = shutil.which('ffmpeg')
     if exe:
         return exe
-    hits = sorted((Path.home() / 'AppData/Local/Microsoft/WinGet/Packages').glob('Gyan.FFmpeg*/*/bin/ffmpeg.exe'))
+    # winget 装的 ffmpeg 常不在 PATH 上；macOS 上 Homebrew 的默认位置
+    hits = sorted((Path.home() / 'AppData/Local/Microsoft/WinGet/Packages').glob('Gyan.FFmpeg*/*/bin/ffmpeg.exe')) \
+        if cfg.IS_WIN else [p for p in (Path('/opt/homebrew/bin/ffmpeg'), Path('/usr/local/bin/ffmpeg')) if p.exists()]
     if not hits:
-        raise ValueError('原图是微信 wxgf 格式，要 ffmpeg 才能转，本机没找到')
+        raise ValueError('原图是微信 wxgf 格式，要 ffmpeg 才能转，本机没找到（Windows：winget install Gyan.FFmpeg；macOS：brew install ffmpeg）')
     return str(hits[-1])
 
 
@@ -401,7 +402,7 @@ def wxgf_to_jpg(data):
     i = data.find(b'\x00\x00\x00\x01')
     r = subprocess.run([ffmpeg(), '-loglevel', 'error', '-f', 'hevc', '-i', '-', '-frames:v', '1', '-q:v', '2',
                         '-f', 'image2pipe', '-c:v', 'mjpeg', '-'], input=data[i:], capture_output=True,
-                       timeout=60, creationflags=NO_WINDOW)
+                       timeout=60, **cfg.NO_WINDOW)
     if r.returncode or not r.stdout:
         raise ValueError('wxgf 转 jpg 失败：' + r.stderr.decode('utf-8', 'replace')[-120:])
     return r.stdout
@@ -460,7 +461,8 @@ def fetch_originals(items, state):
     fails = state.setdefault('clickfail', {})
     todo = [it for it in items if it.get('img') and it['uid'] not in state['got']
             and (not CLICK_IDLE or fails.get(it['uid'], 0) < 2)]
-    if not todo:
+    # 自动点开靠 Windows 窗口截图和模拟点击，其他系统只能在微信里手动点开原图后再收
+    if not todo or not cfg.IS_WIN:
         return
     import 微信点开原图
     res = 微信点开原图.fetch([it['img'] for it in todo], decode_dat, CLICK_IDLE)

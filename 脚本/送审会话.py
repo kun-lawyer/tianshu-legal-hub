@@ -30,8 +30,19 @@ from 微信消息摘取 import text_of  # noqa: E402
 if __name__ == '__main__':
     微信库.LIVE = 微信库.LIVE.with_name('wx_live_session')
 BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
-FONT = str(cfg.path('工具.中文字体') or 'C:/Windows/Fonts/msyh.ttc')
-BOLD = str(cfg.path('工具.中文粗体') or 'C:/Windows/Fonts/msyhbd.ttc')
+
+
+def font(key, *fallback):
+    """配置的字体不存在时（如 Windows 的配置拿到 macOS 上用），取本系统自带的中文字体。"""
+    for p in [cfg.path(key), *map(Path, fallback)]:
+        if p and p.exists():
+            return str(p)
+    return str(fallback[0])
+
+
+MAC_FONTS = ('/System/Library/Fonts/PingFang.ttc', '/System/Library/Fonts/Hiragino Sans GB.ttc', '/System/Library/Fonts/STHeiti Medium.ttc')
+FONT = font('工具.中文字体', 'C:/Windows/Fonts/msyh.ttc', *MAC_FONTS)
+BOLD = font('工具.中文粗体', 'C:/Windows/Fonts/msyhbd.ttc', *MAC_FONTS)
 ME = cfg.ME
 
 

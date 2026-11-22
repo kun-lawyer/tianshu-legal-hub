@@ -1,12 +1,13 @@
 """本机微信 4.x 数据库实时读取：用已保存的密钥把指定库连同 WAL 解密到本机临时目录，供只读查询。
 
-密钥取自 WeChatDataAnalysis 保存的 account_keys.json，解密结果只放 %TMP%\\wx_shared，不出本机；
+密钥取自 WeChatDataAnalysis 保存的 account_keys.json，解密结果只放系统临时目录下的 wx_shared，不出本机；
 各脚本共用同一份解密结果（2026-11-16 起），LIVE 变量仅为兼容旧写法保留，不再使用。
 WCDB 加密参数（与 SQLCipher 4 一致）：页 4096，每页尾部保留 80 字节（IV 16 + HMAC 64），
-密钥 PBKDF2-HMAC-SHA512 256000 次，以第一页前 16 字节为盐。
+密钥 PBKDF2-HMAC-SHA512 256000 次，以第一页前 16 字节为盐；macOS 微信较新版本取到的可能已是派生后的加密密钥，按首页 HMAC 自动识别。
 WAL 里是尚未写回主库的最新页：只取盐值与 WAL 头一致、校验和链连续的帧，按顺序覆盖到主库对应页。
 """
 import hashlib
+import hmac
 import json
 import os
 import sqlite3
@@ -19,7 +20,7 @@ import cfg
 
 PAGE, RESERVE, ITER = 4096, 80, 256000
 SQLITE_HEADER = b'SQLite format 3\x00'
-LIVE = Path(os.environ['TMP']) / 'wx_live'
+LIVE = cfg.TMP / 'wx_live'
 KEYS = cfg.path('微信.密钥文件')
 
 
@@ -42,9 +43,20 @@ def account():
     return best[0], best[1]
 
 
-def _keys(raw, salt):
-    enc = hashlib.pbkdf2_hmac('sha512', raw, salt, ITER, 32)
-    return enc
+def _page1_ok(enc, page1):
+    """用首页尾部的 HMAC 校验加密密钥对不对。HMAC 密钥由加密密钥以盐逐字节异或 0x3A 再 PBKDF2 两轮得出。"""
+    salt = page1[:16]
+    mac_key = hashlib.pbkdf2_hmac('sha512', enc, bytes(b ^ 0x3A for b in salt), 2, 32)
+    mac = hmac.new(mac_key, page1[16:PAGE - RESERVE + 16] + (1).to_bytes(4, 'little'), hashlib.sha512)
+    return hmac.compare_digest(mac.digest(), page1[PAGE - 64:PAGE])
+
+
+def _keys(raw, page1):
+    """密钥文件里的 db_key 有两种：Windows 和较早的 macOS 微信取到的是口令，要再 PBKDF2 256000 轮；
+    macOS 微信 4.1.13 起取到的可能已是加密密钥本身，直接用。按首页 HMAC 判断（与 WeChatDataAnalysis 同一做法）。"""
+    if len(page1) >= PAGE and _page1_ok(raw, page1):
+        return raw
+    return hashlib.pbkdf2_hmac('sha512', raw, page1[:16], ITER, 32)
 
 
 def _decrypt_page(enc_key, page, pgno):
@@ -93,7 +105,7 @@ def _wal_pages(wal_path):
     return pages
 
 
-SHARED = Path(os.environ['TMP']) / 'wx_shared'
+SHARED = cfg.TMP / 'wx_shared'
 
 
 def decrypt(rel):
@@ -112,7 +124,7 @@ def decrypt(rel):
     if dst.exists():
         return dst
     data = src.read_bytes()
-    enc_key = _keys(raw, data[:16])
+    enc_key = _keys(raw, data[:PAGE])
     wal = _wal_pages(wal_path)
     npages = max(len(data) // PAGE, max(wal, default=0))
     tmp = SHARED / f'{stem}.{os.getpid()}.tmp'

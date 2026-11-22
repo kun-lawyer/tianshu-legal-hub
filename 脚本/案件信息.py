@@ -191,7 +191,7 @@ def summons_no(date, time, name):
         work = Path(tmp) / ('summons' + src.suffix.lower())
         shutil.copy(src, work)
         try:
-            subprocess.run([sys.executable, str(conv), str(work)], capture_output=True, timeout=240, creationflags=0x08000000)
+            subprocess.run([sys.executable, str(conv), str(work)], capture_output=True, timeout=240, **cfg.NO_WINDOW)
         except (OSError, subprocess.TimeoutExpired):
             return '', src.name
         md = work.with_suffix('.md')

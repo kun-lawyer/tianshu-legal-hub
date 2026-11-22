@@ -13,7 +13,8 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = Path(__file__).resolve().parent.parent
 SKIP_DIRS = {'.git', '__pycache__', 'node_modules', '日志', '晨报', '晚报', '周研判', '助理产出'}
-TEXT = {'.py', '.md', '.json', '.html', '.js', '.ts', '.txt', '.ps1', '.cmd', '.yml', '.yaml', '.toml', '.cfg', ''}
+TEXT = {'.py', '.md', '.json', '.html', '.js', '.ts', '.txt', '.ps1', '.cmd', '.sh', '.command', '.yml', '.yaml', '.toml',
+        '.cfg', ''}
 PATTERNS = {
     '手机号': re.compile(r'(?<!\d)1[3-9]\d{9}(?!\d)'),
     '身份证号': re.compile(r'(?<!\d)\d{17}[\dXx](?!\d)'),

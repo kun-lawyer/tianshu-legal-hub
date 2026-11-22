@@ -14,7 +14,7 @@ cryptography
 zstandard
 Pillow
 
-# 可选：微信点开原图（仅 Windows，模拟点击微信窗口取原图）
-opencv-python
-numpy
-pywin32
+# 可选：微信点开原图（仅 Windows，模拟点击微信窗口取原图）；macOS 上不装
+opencv-python; sys_platform == "win32"
+numpy; sys_platform == "win32"
+pywin32; sys_platform == "win32"

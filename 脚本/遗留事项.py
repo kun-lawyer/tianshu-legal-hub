@@ -33,7 +33,7 @@ import cfg  # noqa: E402
 ROOT = HERE.parent
 STATE = ROOT / '日志' / '遗留事项.json'
 ROOTS = [ROOT] + cfg.paths('资料根目录') + cfg.paths('目录.额外扫描目录')
-BJ = dt.timezone(dt.timedelta(hours=8))
+BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
 TODAY = dt.datetime.now(BJ).date()
 DAYS = 14
 SHOW = 15
@@ -46,6 +46,28 @@ DUE = re.compile(r'(?<![\d.])(?:(20\d\d)[-年])?(\d{1,2})(?:[-月](\d{1,2})日?)
 AHEAD = 21
 NONLIT = re.compile('|'.join([re.escape(str(p)) for p in (cfg.path('目录.顾问单位'), cfg.path('目录.单次案件')) if p]
                              + ['非诉', '咨询', '诉讼案件']))
+# 目录名含「诉讼、仲裁、案件」的（如「诉讼仲裁业务」「单次案件」「诉讼案件」），下一层就是案件卷宗
+LITDIR = re.compile(r'诉讼|仲裁|案件')
+
+
+def case_of(folder):
+    """工作记录在案件卷宗里的，返回 (案子名称, 台账案件id)；名称优先用台账里整理过的，面板据此并进案件卡。
+    卷宗与案件的对应取自 案件信息.py 维护的 日志/案件卷宗.json、日志/案件名称.json。"""
+    try:
+        books = json.loads((ROOT / '日志' / '案件卷宗.json').read_text(encoding='utf-8'))
+        names = json.loads((ROOT / '日志' / '案件名称.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        books, names = {}, {}
+    for cid, d in books.items():
+        d = Path(d)
+        if folder == d or d in folder.parents:
+            n = names.get(cid) or {}
+            return n.get('raw') or n.get('title') or re.sub(r'^[0-9.]+', '', d.name), cid if re.fullmatch(r'[0-9a-f-]{36}', cid) else ''
+    parts = folder.parts
+    for i, p in enumerate(parts[:-1]):
+        if LITDIR.search(p) and '非诉' not in p:
+            return re.sub(r'^[0-9.]+', '', parts[i + 1]), ''
+    return '', ''
 
 
 def load():
@@ -103,7 +125,7 @@ def short(folder):
         if folder == r:
             return folder.name
         if r in folder.parents:
-            return '\\'.join(folder.relative_to(r).parts[-2:])
+            return os.sep.join(folder.relative_to(r).parts[-2:])
     return folder.name
 
 
@@ -131,10 +153,17 @@ def already(item, due, rec, tasks):
 def add_task(item, due, rec):
     folder = rec.parent
     head = re.split(r'[。；]', item)[0]
-    title = (head if folder == ROOT else f'{re.sub(r"^[0-9.]+", "", folder.name)}：{head}')[:48]
-    cat = '非诉' if NONLIT.search(str(folder)) else '行政'
+    key, cid = case_of(folder)
+    if key:
+        title, cat = head[:48], '案件'
+    else:
+        title = (head if folder == ROOT else f'{re.sub(r"^[0-9.]+", "", folder.name)}：{head}')[:48]
+        cat = '非诉' if NONLIT.search(str(folder)) else '行政'
     body = {'title': title, 'due_date': due.isoformat(), 'priority': '中',
             'description': f'[遗留事项]\n来源：{rec}\n原文：{item}\n截止日取自工作记录原文，请核。\n类别：{cat}\n卷宗：{folder}'}
+    if key:
+        # 带 case_key 的挂到该案总任务下作为分支
+        body.update({'case_key': key, 'case_name': key, **({'case_id': cid} if cid else {})})
     with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as f:
         json.dump(body, f, ensure_ascii=False)
     try:

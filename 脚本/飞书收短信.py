@@ -1,6 +1,6 @@
 """飞书收短信：监听发给「天枢中台」机器人的私聊，本人转发的法院短信交给中台的「法院短信」规则。
 
-常驻进程，由计划任务在登录时启动。经 lark-cli 本机事件总线收消息，与中台飞书通道共用一条长连接。
+常驻进程，登录时自动启动（Windows 用计划任务，macOS 用 LaunchAgent，均由安装向导注册）。经 lark-cli 本机事件总线收消息，与中台飞书通道共用一条长连接。
 只收本人私聊的文字、语音、图片和文件（语音经本机 FunASR 转文字）；不像法院短信的交给随身助理。
 图片和文件存到 日志/飞书附件/<日期>/，等本人 90 秒内补的一句文字一起交出；没补文字就单独按图办。
 
@@ -88,12 +88,11 @@ def funasr_ready():
     server = cfg.path('工具.funasr_server', './skills/funasr-transcribe/scripts/server.py')
     if not server or not server.exists():
         return False
-    # pythonw 启动的本进程没有控制台，服务用 python.exe 起
     py = cfg.path('工具.funasr_python')
     if not py or not py.exists():
-        py = Path(sys.executable).with_name('python.exe')
-    subprocess.Popen([str(py), str(server)], cwd=server.parent, creationflags=subprocess.CREATE_NO_WINDOW,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        py = cfg.console_python()
+    subprocess.Popen([str(py), str(server)], cwd=server.parent, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     **cfg.NO_WINDOW)
     for _ in range(90):
         time.sleep(2)
         if up():
@@ -341,8 +340,7 @@ def main():
         # stdin 保持打开：lark-cli consume 在 stdin 关闭时退出
         proc = subprocess.Popen(LARK + ['event', 'consume', 'im.message.receive_v1', '--as', 'bot'],
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                text=True, encoding='utf-8', errors='replace',
-                                creationflags=subprocess.CREATE_NO_WINDOW)
+                                text=True, encoding='utf-8', errors='replace', **cfg.NO_WINDOW)
         for line in proc.stdout:
             line = line.strip()
             if line.startswith('{'):

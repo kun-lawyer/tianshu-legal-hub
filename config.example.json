@@ -1,5 +1,5 @@
 {
-  "_说明": "复制为 config.json 后填写。config.json 已在 .gitignore 里，不会被提交。路径可用 ~ 和 %APPDATA% 这类环境变量；留空的路径表示不用该功能。",
+  "_说明": "复制为 config.json 后填写。config.json 已在 .gitignore 里，不会被提交。路径可用 ~ 和 %APPDATA%、$HOME 这类环境变量；留空的路径表示不用该功能。下面的默认值按 Windows 写，macOS 上由安装向导换成对应路径（lark-cli 按 npm 全局目录找，FunASR 在 ~/.funasr-local/venv/bin/python，字体用 /System/Library/Fonts/PingFang.ttc，微信密钥在 ~/Library/Application Support/wechat-data-analysis-desktop/output/account_keys.json）。",
   "本人": "张三",
   "同事": ["李四", "王五"],
   "_地名停用词": "按案件名找案件时忽略的地名，写本地常见的市、省名。以市、省、县、区结尾的会同时忽略不带该字的写法。",
@@ -75,7 +75,7 @@
 
   "微信": {
     "启用": false,
-    "_说明": "只读本人电脑上本人账号的微信 4.x 数据库。密钥由 WeChatDataAnalysis 导出，本仓库不提供取密钥的代码。",
+    "_说明": "只读本人电脑上本人账号的微信 4.x 数据库。密钥由 WeChatDataAnalysis（https://github.com/LifeArchiveProject/WeChatDataAnalysis）取得，安装向导会提示安装；本仓库不提供取密钥的代码。",
     "密钥文件": "%APPDATA%/wechat-data-analysis-desktop/output/account_keys.json",
     "_silk转写脚本": "微信语音转文字用的 silk 解码脚本（wechat-archive skill 的 scripts/transcribe_silk.py，不随仓库提供）；留空则不转语音。",
     "silk转写脚本": "",

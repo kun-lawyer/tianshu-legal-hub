@@ -118,6 +118,8 @@ def _refresher():
         with _cond:
             _cond.wait_for(lambda: _live['gen'] > _live['done'], timeout=60)
             gen = _live['gen']
+        # 两个模块的 TODAY 在导入时定死，面板常驻多日后会按启动那天算剩余天数，日程进不了今明两天、待办误报逾期
+        morning.TODAY = ldg.TODAY = datetime.datetime.now(BJ).date()
         try:
             agenda, tasks = _read_agenda(), _read_tasks()
         except BaseException as e:  # noqa: BLE001
@@ -161,7 +163,7 @@ def report_json(kind):
     return j({'name': files[-1].stem, 'path': str(files[-1]), 'text': files[-1].read_text(encoding='utf-8')} if files else {})
 
 
-BJ = datetime.timezone(datetime.timedelta(hours=8))
+BJ = datetime.timezone(datetime.timedelta(hours=cfg.TZ_HOURS))
 
 
 def worklog_json(day):
@@ -482,7 +484,7 @@ def open_path(b):
         raise Fail('文件或文件夹不存在')
     if not any(root in p.resolve().parents or p.resolve() == root for root in OPEN_ROOTS):
         raise Fail('只能打开资料根目录和天枢中台里的文件')
-    os.startfile(str(p))
+    cfg.open_path(p)
     return {'ok': True}
 
 

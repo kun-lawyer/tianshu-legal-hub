@@ -1,4 +1,5 @@
-"""知识库每日刷新：调用配置的知识库刷新脚本（PowerShell，config.json 的 工具.知识库刷新脚本），失败时给中台交一张通知。
+"""知识库每日刷新：调用配置的知识库刷新脚本（config.json 的 工具.知识库刷新脚本；.ps1 用 PowerShell，.py 用 python，
+.sh 用 sh），失败时给中台交一张通知。
 
 不交 failed：刷新一轮要调模型补摘要，失败后让中台自动重派十次代价太大，改为通知本人处理。
 """
@@ -20,8 +21,10 @@ def main():
     if SCRIPT is None:
         print('未配置知识库刷新脚本')
         return
-    run = subprocess.run([PWSH, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(SCRIPT)],
-                         capture_output=True, text=True, encoding='utf-8', errors='replace')
+    suffix = SCRIPT.suffix.lower()
+    cmd = ([PWSH, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(SCRIPT)] if suffix == '.ps1'
+           else [sys.executable, str(SCRIPT)] if suffix == '.py' else ['sh', str(SCRIPT)])
+    run = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
     if run.returncode == 0:
         print('知识库刷新完成')
         return

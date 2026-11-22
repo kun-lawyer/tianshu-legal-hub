@@ -196,6 +196,15 @@
   .modal .checks small { display: block; color: var(--mute); font-size: 12px; word-break: break-all; }
   .modal .fhtml { font-size: 13px; color: var(--paper-dim); }
 
+  /* 五子棋 */
+  .modal.gomoku { width: min(620px, 96vw); }
+  .gomoku .gbar { display: flex; align-items: center; gap: 12px; margin: -4px 0 10px; font-size: 14px; color: var(--paper-dim); }
+  .gomoku .gbar b { color: var(--paper); font-weight: 600; }
+  .gomoku .gbar .sp { flex: 1; }
+  .gomoku canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+  .gomoku .foot { align-items: center; }
+  .gomoku .foot .segs { display: flex; gap: 8px; flex-wrap: wrap; margin-right: auto; }
+
   /* 在跑提示条 */
   #running { display: none; font-size: 14px; color: var(--gold); background: var(--gold-soft); border-bottom: 1px solid var(--rule); }
   #running.on { display: block; }
@@ -772,7 +781,7 @@
       <div><h1>天枢中台</h1><small id="meName"></small></div>
     </div>
     <div class="clock" id="clock">--:--:--<span id="date"></span></div>
-    <button class="themebtn" onclick="openDrawer('dReport')">汇报</button><button class="themebtn" onclick="openDrawer('dRules')">自动化<i class="dot off" id="rulesDot" hidden title="近 24 小时有规则失败"></i></button>
+    <button class="themebtn" onclick="openDrawer('dReport')">汇报</button><button class="themebtn" onclick="openDrawer('dRules')">自动化<i class="dot off" id="rulesDot" hidden title="近 24 小时有规则失败"></i></button><button class="themebtn" onclick="Gomoku.open()" title="和电脑下一盘五子棋">五子棋</button>
     <span class="sep"></span>
     <span class="pill" id="hubState"><i class="dot"></i>连接中</span>
     <button class="themebtn" id="themeBtn" aria-expanded="false" aria-controls="themes">
@@ -822,6 +831,17 @@
     <section class="a-misc"><h2>行政事务 <span class="count zero" id="miscN">0</span><small class="aside">律协、所务、讲课、活动</small><button class="hbtn" id="miscView" onclick="toggleDone('misc')">已完成</button><button class="hbtn" onclick="newLoose('行政')">+ 添加</button></h2><div class="body"><ul class="intake" id="misc"></ul></div></section>
   </div>
 </main>
+
+<div class="modal-mask" id="goMask" onclick="if (event.target === this) Gomoku.close()">
+  <div class="modal gomoku" role="dialog" aria-label="五子棋">
+    <h3>五子棋</h3>
+    <div class="gbar"><span id="goMsg"></span><span class="sp"></span><span id="goScore"></span></div>
+    <canvas id="goBoard"></canvas>
+    <div class="foot"><span class="segs"><span class="seg" id="goLevel" title="改难度会开新局"><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button></span>
+      <span class="seg" id="goFirst"><button data-v="me">我先手</button><button data-v="ai">电脑先手</button></span></span>
+      <button class="btn ghost" onclick="Gomoku.undo()">悔棋</button><button class="btn" onclick="Gomoku.reset()">新局</button><button class="btn ghost" onclick="Gomoku.close()">关闭</button></div>
+  </div>
+</div>
 
 <div class="drawer-mask" id="drawerMask" onclick="closeDrawers()"></div>
 <aside class="drawer" id="dReport" aria-label="汇报">
@@ -2078,6 +2098,197 @@ const Deep = (() => {
   addEventListener('resize', size); size();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(loop);
   return {shower: () => { for (let i = 0; i < 4; i++) setTimeout(meteor, i * 300); }};
+})();
+
+/* 五子棋：15 路棋盘，本人对电脑。电脑按棋形打分落子：每个空点分别算自己下这里能成什么形、对方下这里能成什么形，
+   进攻略重于防守；能连五先连五，对方活四冲四先堵。三档难度：
+   简单：能连五就连、对方要连五就堵，其余在前几个好点里随机挑；普通：只按打分取最高；
+   困难：在打分前十的点里，每个都试下一步，再看本人接着能下出的最强进攻形，挑留给对方机会最小的。
+   战绩按难度分开存本机浏览器。 */
+const Gomoku = (() => {
+  const N = 15, ME = 1, AI = 2, KEY = 'tianshu.gomoku';
+  const LEVELS = {easy: '简单', normal: '普通', hard: '困难'};
+  const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  // 棋形：x 己方，_ 空，o 对方或边界；同一方向取匹配到的最高分
+  const SHAPES = [['xxxxx', 1e7], ['_xxxx_', 1e5], ['xxxx_', 1.2e4], ['_xxxx', 1.2e4], ['xx_xx', 1.1e4], ['xxx_x', 1.1e4], ['x_xxx', 1.1e4],
+    ['_xxx_', 3000], ['_xx_x_', 2800], ['_x_xx_', 2800], ['xxx__', 500], ['__xxx', 500], ['xx_x_', 450], ['_x_xx', 450],
+    ['x_xx_', 450], ['_xx_x', 450], ['xx__x', 400], ['x__xx', 400], ['x_x_x', 400],
+    ['__xx__', 260], ['_xx__', 200], ['__xx_', 200], ['_x_x_', 180], ['_x__x_', 120], ['xx___', 50], ['___xx', 50], ['_x___', 12], ['___x_', 12]];
+  let board, hist, over, busy, first = 'me', level = 'normal', win = null, store, score;
+  const $ = id => document.getElementById(id);
+  const at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N) ? -1 : board[y][x];
+
+  function load() {
+    try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { store = {}; }
+    if (LEVELS[store.level]) level = store.level;
+    // 旧版只存一份战绩（{w, l, d}），并入普通档
+    if ('w' in store) { store.normal = {w: store.w, l: store.l, d: store.d}; delete store.w; delete store.l; delete store.d; }
+    pick();
+  }
+  function pick() { score = store[level] = Object.assign({w: 0, l: 0, d: 0}, store[level]); }
+  function save() { store.level = level; localStorage.setItem(KEY, JSON.stringify(store)); }
+
+  function lineOf(x, y, dx, dy, who) {
+    let s = '';
+    for (let k = -5; k <= 5; k++) {
+      const v = k === 0 ? who : at(x + dx * k, y + dy * k);
+      s += v === who ? 'x' : v === 0 ? '_' : 'o';
+    }
+    return s;
+  }
+  // 只认经过中心点（下标 5）的棋形
+  function shapeScore(line) {
+    let best = 0;
+    for (const [p, v] of SHAPES) {
+      if (v <= best) continue;
+      for (let i = Math.max(0, 6 - p.length); i <= 5 && i + p.length <= 11; i++)
+        if (line.substr(i, p.length) === p) { best = v; break; }
+    }
+    return best;
+  }
+  function pointScore(x, y, who) {
+    let sum = 0, big = 0;
+    for (const [dx, dy] of DIRS) { const v = shapeScore(lineOf(x, y, dx, dy, who)); sum += v; if (v >= 2800) big++; }
+    // 双活三、四三：两路以上大棋形同时成立，几乎必胜
+    return sum + (big >= 2 ? 2e4 : 0);
+  }
+  function near(x, y) {
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (at(x + i, y + j) > 0) return true;
+    return false;
+  }
+  // 所有候选点按打分从高到低；atk、def 是进攻、防守的权重
+  function ranked(atk = 1.15, def = 1) {
+    const out = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (board[y][x] || !near(x, y)) continue;
+      const a = pointScore(x, y, AI), d = pointScore(x, y, ME);
+      // 自己能连五最优先；其次堵对方连五
+      out.push({x, y, a, d, s: (a >= 1e7 ? 1e9 : 0) + (d >= 1e7 ? 1e8 : 0) + a * atk + d * def
+        + (7 - Math.max(Math.abs(x - 7), Math.abs(y - 7))) + Math.random() * .5});
+    }
+    return out.sort((p, q) => q.s - p.s);
+  }
+  // 本人在当前局面能下出的最强进攻形。只算进攻：算上「堵电脑」的分，电脑会躲着不敢走活四
+  function bestReply() {
+    let m = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++)
+      if (!board[y][x] && near(x, y)) m = Math.max(m, pointScore(x, y, ME));
+    return m;
+  }
+  function aiMove() {
+    if (!hist.length) return [7, 7];
+    if (level === 'easy') {
+      const c = ranked(.9, .6), top = c[0];
+      if (top.a >= 1e7 || top.d >= 1e7) return [top.x, top.y];
+      const pool = c.slice(0, 4);
+      const p = pool[Math.floor(Math.random() * pool.length)];
+      return [p.x, p.y];
+    }
+    const c = ranked();
+    if (level === 'normal' || c[0].a >= 1e7 || c[0].d >= 1e7) return [c[0].x, c[0].y];
+    // 困难：打分前十的点逐个试下，看本人接着能下出的最强进攻形，挑留给对方机会最小的
+    // （试过往后再看一层、加算自己下一手的威胁，对局反而变弱，2026-11-22 自对弈实测）
+    let best = null, bestV = -Infinity;
+    for (const p of c.slice(0, 10)) {
+      board[p.y][p.x] = AI;
+      const v = p.a * 1.15 + p.d - bestReply() * .9;
+      board[p.y][p.x] = 0;
+      if (v > bestV) { bestV = v; best = p; }
+    }
+    return [best.x, best.y];
+  }
+  function fiveFrom(x, y) {
+    const who = board[y][x];
+    for (const [dx, dy] of DIRS) {
+      const cells = [[x, y]];
+      for (const s of [1, -1]) for (let k = 1; at(x + dx * k * s, y + dy * k * s) === who; k++) cells.push([x + dx * k * s, y + dy * k * s]);
+      if (cells.length >= 5) return cells;
+    }
+    return null;
+  }
+
+  function place(x, y, who) {
+    board[y][x] = who; hist.push([x, y, who]);
+    const five = fiveFrom(x, y);
+    if (five) { over = true; win = five; who === ME ? score.w++ : score.l++; save(); }
+    else if (hist.length === N * N) { over = true; score.d++; save(); }
+    draw(); status();
+  }
+  function status() {
+    const last = hist[hist.length - 1];
+    $('goMsg').innerHTML = over ? (win ? (last[2] === ME ? '<b>你赢了</b>，五子连珠' : '<b>电脑赢了</b>，悔棋或再来一局') : '<b>和棋</b>，棋盘下满')
+      : busy ? '电脑思考中……' : `轮到你落子（${first === 'me' ? '执黑' : '执白'}）`;
+    $('goScore').textContent = `${LEVELS[level]}战绩 ${score.w} 胜 ${score.l} 负${score.d ? ` ${score.d} 和` : ''}`;
+  }
+  function aiTurn() {
+    busy = true; status();
+    setTimeout(() => { const [x, y] = aiMove(); busy = false; place(x, y, AI); }, 260);
+  }
+
+  function geom() {
+    const c = $('goBoard'), w = c.clientWidth || 560, dpr = window.devicePixelRatio || 1;
+    if (c.width !== Math.round(w * dpr)) { c.width = c.height = Math.round(w * dpr); }
+    const pad = w / 16, step = (w - pad * 2) / (N - 1);
+    return {c, w, dpr, pad, step};
+  }
+  function draw() {
+    const {c, w, dpr, pad, step} = geom(), g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = '#DDB878'; g.fillRect(0, 0, w, w);
+    g.strokeStyle = '#6B4F2A'; g.lineWidth = 1;
+    for (let i = 0; i < N; i++) {
+      const p = pad + i * step;
+      g.beginPath(); g.moveTo(pad, p); g.lineTo(w - pad, p); g.moveTo(p, pad); g.lineTo(p, w - pad); g.stroke();
+    }
+    g.fillStyle = '#6B4F2A';
+    for (const [i, j] of [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]]) { g.beginPath(); g.arc(pad + i * step, pad + j * step, step * .1, 0, 7); g.fill(); }
+    const r = step * .44, blackIs = first === 'me' ? ME : AI;
+    hist.forEach(([x, y, who], n) => {
+      const cx = pad + x * step, cy = pad + y * step, black = who === blackIs;
+      const grad = g.createRadialGradient(cx - r * .35, cy - r * .35, r * .1, cx, cy, r);
+      grad.addColorStop(0, black ? '#5a5a5a' : '#ffffff'); grad.addColorStop(1, black ? '#111' : '#cfcac0');
+      g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+      if (n === hist.length - 1) { g.fillStyle = '#DB5A42'; g.beginPath(); g.arc(cx, cy, r * .22, 0, 7); g.fill(); }
+    });
+    if (win) {
+      const xs = win.map(([x, y]) => [pad + x * step, pad + y * step]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      g.strokeStyle = '#DB5A42'; g.lineWidth = 3; g.beginPath(); g.moveTo(...xs[0]); g.lineTo(...xs[xs.length - 1]); g.stroke();
+    }
+  }
+  function click(e) {
+    if (over || busy) return;
+    const {c, pad, step} = geom(), b = c.getBoundingClientRect();
+    const x = Math.round((e.clientX - b.left - pad) / step), y = Math.round((e.clientY - b.top - pad) / step);
+    if (at(x, y) !== 0) return;
+    place(x, y, ME);
+    if (!over) aiTurn();
+  }
+  function reset() {
+    board = Array.from({length: N}, () => Array(N).fill(0)); hist = []; over = false; busy = false; win = null;
+    document.querySelectorAll('#goFirst button').forEach(b => b.classList.toggle('on', b.dataset.v === first));
+    document.querySelectorAll('#goLevel button').forEach(b => b.classList.toggle('on', b.dataset.v === level));
+    draw(); status();
+    if (first === 'ai') aiTurn();
+  }
+  function undo() {
+    if (busy || !hist.length) return;
+    // 退到上一次轮到本人落子的时候；已分胜负的局悔棋后战绩扣回
+    if (over && win) { hist[hist.length - 1][2] === ME ? score.w-- : score.l--; save(); }
+    do { const [x, y] = hist.pop(); board[y][x] = 0; } while (hist.length && hist[hist.length - 1][2] === ME);
+    if (first === 'ai' && !hist.length) { over = false; win = null; return aiTurn(); }
+    over = false; win = null; draw(); status();
+  }
+  function open() {
+    load(); $('goMask').classList.add('on');
+    if (!board) reset(); else { draw(); status(); }
+  }
+  function close() { $('goMask').classList.remove('on'); }
+  $('goBoard').addEventListener('click', click);
+  document.querySelectorAll('#goFirst button').forEach(b => b.onclick = () => { if (busy) return; first = b.dataset.v; reset(); });
+  document.querySelectorAll('#goLevel button').forEach(b => b.onclick = () => { if (busy) return; level = b.dataset.v; pick(); save(); reset(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  window.addEventListener('resize', () => { if ($('goMask').classList.contains('on')) draw(); });
+  return {open, close, undo, reset};
 })();
 
 setTimeout(() => document.documentElement.classList.remove('boot'), 3200);

@@ -41,7 +41,7 @@
 | 每周日 | 案件周研判、改稿回流 | 周研判：挑出临期、停滞的案件写简报。改稿回流：对比系统初稿和本人改定稿，提炼写作规则回写手册 |
 | 每天凌晨 | 知识库刷新 | 调用本人知识库的刷新脚本（可选） |
 
-本机网页面板（`面板/`）把庭期日历、待办、送审台、日报和各规则状态放在一屏，可以回答卡片、改待办和日程、派活给助理。
+本机网页面板（`面板/`）把庭期日历、待办、送审台、日报和各规则状态放在一屏，可以回答卡片、改待办和日程、派活给助理。顶栏另有一个五子棋小游戏（简单、普通、困难三档，战绩按档存在本机浏览器）。
 
 ## 架构
 
@@ -66,11 +66,12 @@
 ```
 脚本/        Python 脚本；cfg.py 统一读配置，ledger.py 是案件台账后端的读写工具
 手册/        每条 Agent 规则照着做的处理手册；作战包范例/ 是虚构的格式骨架
-skills/      随仓库提供的 10 个 skill（见下表）
+skills/      随仓库提供的 11 个 skill（见下表）
 面板/        本机网页面板（server.py 只监听 127.0.0.1）
 示例/        顾问单位参数和送审收件规则的示例
 工具/        安装向导、发布前的敏感信息扫描
-安装.cmd / install.ps1   一键安装入口
+安装.cmd / install.ps1   一键安装入口（Windows）
+安装.command / install.sh   一键安装入口（macOS）
 config.example.json      本机配置模板（安装向导会据此生成 config.json）
 rules.example.json       agent-autoloop 规则模板（21 条）
 AGENTS.md                给 Agent 的工作须知（任何 Agent 通用）；CLAUDE.md 只是引用它
@@ -79,9 +80,14 @@ SKILL.md                 天枢中台本身作为一个 skill：教 Agent 安装
 
 ## 安装
 
-需要 Windows 10/11、可用的命令行 Agent，以及兼容的案件台账后端或自行实现的适配器。云端模型和外部服务的账号、费用由使用者自行承担。先下载并解压完整仓库，再双击 **`安装.cmd`**，按提示回答即可。安装向导会：
+需要 Windows 10/11 或 macOS、可用的命令行 Agent，以及兼容的案件台账后端或自行实现的适配器。云端模型和外部服务的账号、费用由使用者自行承担。先下载并解压完整仓库，再按系统运行安装入口，按提示回答即可：
 
-1. 检查 Python 3.10+、Node.js 24+、Git，缺哪个就问您是否用 winget 安装；
+- **Windows**：双击 **`安装.cmd`**。
+- **macOS**：双击 **`安装.command`**；第一次若提示「无法验证开发者」，在访达里按住 control 点它选「打开」，或在终端进入仓库目录运行 `sh install.sh`。
+
+安装向导会：
+
+1. 检查 Python 3.10+、Node.js 24+、Git，缺哪个就问您是否安装（Windows 用 winget，macOS 用 Homebrew）；
 2. 在仓库里建 `.venv` 虚拟环境，装好 `requirements.txt` 里的 Python 依赖；
 3. 问您的姓名、资料目录、要开哪些模块，生成 `config.json`；
 4. 填案件台账后端的地址和账号，当场试登录（凭据只存在本机 `~/.tianshu-ledger/`）；
@@ -89,14 +95,18 @@ SKILL.md                 天枢中台本身作为一个 skill：教 Agent 安装
 6. 没装规则引擎的，从 GitHub 下载 agent-autoloop 官方安装脚本装好；
 7. 把 `skills/` 装到 Agent 的 skill 目录，已有同名的先问再覆盖，覆盖前备份；
 8. 问是否装本机语音转写 FunASR：同意就建独立环境 `~/.funasr-local`，装依赖、下模型（约 2 至 3 GB）并自检；
-9. 问扫描件识别 MinerU 怎么用：自动检测 NVIDIA 显卡和驱动支持的 CUDA 版本，有显卡默认本机识别（独立环境 `~/.mineru-local`，自动换装匹配的 CUDA 版 PyTorch，模型约 4.6 GB 在首次识别时下载），没显卡默认云端识别；两种都可填 MinerU 云端 Token 作回落；
-10. 选了飞书的：装 lark-cli、绑定飞书应用、发一句话自动取您的 open_id、注册开机自启的收消息程序；
-11. 把规则合并进 `~/.agent-autoloop/rules.json`（原文件先备份，校验不过自动恢复），没开的模块对应的规则不装；
-12. 在桌面放面板快捷方式，最后自检：读一次台账、出一份晨报。
+9. 问扫描件识别 MinerU 怎么用：自动检测 NVIDIA 显卡和驱动支持的 CUDA 版本，有显卡默认本机识别（独立环境 `~/.mineru-local`，自动换装匹配的 CUDA 版 PyTorch，模型约 4.6 GB 在首次识别时下载），没显卡默认云端识别；Apple 芯片的 Mac 也可选本机识别（走 MPS，比 NVIDIA 显卡慢）；两种都可填 MinerU 云端 Token 作回落；
+10. 启用了微信模块、本机又没有密钥文件的：提示安装 [WeChatDataAnalysis](https://github.com/LifeArchiveProject/WeChatDataAnalysis)，同意后从 GitHub 下载最新版安装包（Windows 的 Setup.exe 或 Apple 芯片 Mac 的 dmg），按官方 SHA256SUMS 校验后打开安装，再指引在里面取得数据库密钥；
+11. 选了飞书的：装 lark-cli、绑定飞书应用、发一句话自动取您的 open_id、注册登录自启的收消息程序（Windows 用计划任务，macOS 用 LaunchAgent），合并规则后再自动接好 agent-autoloop 的飞书通道（卡片推到飞书、在飞书里点选回答）；
+    问是否装手机聊天桥接 claude-to-im：同意就装好依赖并编译，装完在 Claude Code 里运行 `/claude-to-im setup` 填 IM 机器人凭据，即可在手机上直接和 Claude 对话；
+12. 把规则合并进 `~/.agent-autoloop/rules.json`（原文件先备份，校验不过自动恢复），没开的模块对应的规则不装；
+13. 在桌面放面板快捷方式（macOS 是 `天枢中台面板.command`，双击启动），最后自检：读一次台账、出一份晨报。
 
-每一步都能跳过，装完想改可以随时重跑 `安装.cmd`。批量部署时可用应答文件预填全部提问：`.\install.ps1 --answers 应答.json`（键名见 `工具/安装.py` 里各 `ask` 调用）。
+每一步都能跳过，装完想改可以随时重跑安装入口。批量部署时可用应答文件预填全部提问：`.\install.ps1 --answers 应答.json`（macOS：`sh install.sh --answers 应答.json`；键名见 `工具/安装.py` 里各 `ask` 调用）。
 
-周研判要一份在办案件清单：运行 `.venv\Scripts\python 脚本\在办判断.py` 生成 `在办案件初判（新）.xlsx`，复核「在办」一列后另存为 `在办案件勾选清单.xlsx`。
+**macOS 的差别。** 「微信点开原图」靠 Windows 窗口截图和模拟点击，macOS 上不可用：微信材料收取遇到只有缩略图的图片，需先在微信里点开原图再收。其余脚本、面板、规则在两个系统上行为相同。微信 wxgf 格式图片要 ffmpeg（`brew install ffmpeg`）。
+
+周研判要一份在办案件清单：运行 `.venv\Scripts\python 脚本\在办判断.py`（macOS：`.venv/bin/python 脚本/在办判断.py`）生成 `在办案件初判（新）.xlsx`，复核「在办」一列后另存为 `在办案件勾选清单.xlsx`。
 
 ## 用哪个 Agent
 
@@ -121,6 +131,7 @@ SKILL.md                 天枢中台本身作为一个 skill：教 Agent 安装
 | evidence-organizer | 证据目录、质证意见、证据强度三档 | 本项目 |
 | judgment-analyzer | 裁判文书分析：要旨、论理、附带说理分开 | 本项目 |
 | gongwen-format | docx 按公文格式排版 | 本项目 |
+| claude-to-im | 手机聊天桥接：在飞书、微信、QQ 等里直接和本机 Claude Code 对话，发文件、图片、语音、视频（本机抽帧、转写） | 改自 op7418/Claude-to-IM-skill 与 Claude-to-IM（MIT），附飞书附件与媒体识别改进 |
 
 各 skill 目录里的 `LICENSE*` 与 `NOTICE.md` 写明来源和改动。手册另外会用到 guwen-review、law-opinion-writer、litigation-doc-generator 三个不随仓库提供的 skill，没有时按 `AGENTS.md` 里的替代做法处理。
 
@@ -135,7 +146,7 @@ SKILL.md                 天枢中台本身作为一个 skill：教 Agent 安装
 | 飞书 | lark-cli、飞书自建应用 | 安装向导 | `飞书.启用` |
 | 扫描件识别 | MinerU 4 本机服务（模型约 4.6 GB，有 NVIDIA 显卡才快），或 MinerU 云端 Token | 安装向导；手动见 `skills/mineru-ocr/SKILL.md` | `工具.mineru_convert` |
 | 语音转写 | FunASR 本机服务（依赖加模型约 2 至 3 GB，CPU 即可） | 安装向导；手动见 `skills/funasr-transcribe/SKILL.md` | `工具.funasr`、`工具.funasr_python` |
-| 微信 | 微信 PC 4.x；WeChatDataAnalysis 导出的数据库密钥；语音另需 wechat-archive skill 的 silk 解码脚本 | 自备 | `微信.启用` |
+| 微信 | 微信电脑版 4.x；[WeChatDataAnalysis](https://github.com/LifeArchiveProject/WeChatDataAnalysis) 取得的数据库密钥；语音另需 wechat-archive skill 的 silk 解码脚本 | 安装向导提示安装 WeChatDataAnalysis；silk 脚本自备 | `微信.启用` |
 | 顾问单位送审 | guwen-review skill 的 `wechat_inbox.py`；`示例/` 格式的单位参数 | 自备 | `顾问单位.启用` |
 
 可选模块未启用时，对应脚本打印一行提示后正常退出，安装向导也不会装它们的规则。
@@ -160,6 +171,8 @@ SKILL.md                 天枢中台本身作为一个 skill：教 Agent 安装
 | **杨卫薪律师（cat-xierluo）**及贡献者 | [legal-skills](https://github.com/cat-xierluo/legal-skills) | 法院短信 `court-sms`、扫描件识别 `legal-ocr`、本地语音识别 `local-asr` 是本仓库对应三个技能的上游来源；本项目做了 Windows、本地服务和中台流程适配。所引用的三个技能保留各自 MIT 许可及改动说明。 |
 | **JiCheng、zh-xx、duhu2000**及相关贡献者 | [legal-assistant-skills 原项目](https://github.com/zh-xx/legal-assistant-skills)、[企查查 MCP 集成分支](https://github.com/duhu2000/legal-assistant-skills) | 合同审查技能的部分脚本与参考文档。沿用 Apache-2.0 许可，来源、文件范围和本地改动见 [NOTICE](skills/contract-review/NOTICE.md)。 |
 | **法穿团队（Lawyer-ray）** | [FachuanHybridSystem](https://github.com/Lawyer-ray/FachuanHybridSystem) | 法院短信技能所参考的短信解析、案件匹配及文书下载流程。具体参考范围与实现差异见[归属声明](skills/court-sms/references/ATTRIBUTION.md)，该项目不纳入本仓库的 MIT 授权范围。 |
+| **op7418**及贡献者 | [Claude-to-IM-skill](https://github.com/op7418/Claude-to-IM-skill)、[Claude-to-IM](https://github.com/op7418/Claude-to-IM) | 手机聊天桥接 `claude-to-im` 的上游，按 MIT 许可随仓库提供并附飞书附件与媒体识别改进，见 [NOTICE](skills/claude-to-im/NOTICE.md)。 |
+| **LifeArchiveProject**及贡献者 | [WeChatDataAnalysis](https://github.com/LifeArchiveProject/WeChatDataAnalysis) | 微信模块读取的数据库密钥由它取得；安装向导只提示下载其官方安装包，不随本仓库分发，遵循上游条款。 |
 | **MinerU、FunASR 开源团队**及贡献者 | [MinerU](https://github.com/opendatalab/MinerU)、[FunASR](https://github.com/modelscope/FunASR) | 提供文档解析和语音识别能力；程序与模型按需安装，不随本仓库分发，分别遵循上游许可。 |
 
 感谢所有上游作者、维护者和贡献者。使用或再分发本项目时，请一并保留相关版权声明、许可证和来源说明。

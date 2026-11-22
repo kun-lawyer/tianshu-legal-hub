@@ -1,4 +1,5 @@
-"""天枢中台安装向导。由 install.ps1 在装好 Python 依赖后调用，也可单独重跑：python 工具/安装.py
+"""天枢中台安装向导。由 install.ps1（Windows）或 install.sh（macOS）在装好 Python 依赖后调用，也可单独重跑：
+python 工具/安装.py
 
 每一步都可跳过、可重跑；已有的配置、凭据、skill、规则不会被静默覆盖，覆盖前先备份。
 --answers 应答.json 可预填全部提问（键名见各 ask 调用的第一个参数），用于批量部署或无人值守安装。
@@ -6,8 +7,10 @@
 import argparse
 import datetime as dt
 import getpass
+import hashlib
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -20,13 +23,17 @@ import urllib.request
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding='utf-8', line_buffering=True)
-REPO =Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parent.parent
+IS_WIN = os.name == 'nt'
+IS_MAC = sys.platform == 'darwin'
 PY = Path(sys.executable)
-PYW = PY.with_name('pythonw.exe') if PY.with_name('pythonw.exe').exists() else PY
+# Windows 上常驻程序用 pythonw 起，不留黑窗口；macOS 没有这一分
+PYW = PY.with_name('pythonw.exe') if IS_WIN and PY.with_name('pythonw.exe').exists() else PY
 HOME = Path.home()
 AA_HOME = Path(os.environ.get('AGENT_AUTOLOOP_HOME') or HOME / '.agent-autoloop')
 AA_PROGRAM = AA_HOME / 'app' / 'bin' / 'agent-autoloop.ts'
-AA_INSTALL = 'https://raw.githubusercontent.com/KKKKhazix/agent-autoloop/main/install.ps1'
+AA_INSTALL = 'https://raw.githubusercontent.com/KKKKhazix/agent-autoloop/main/install.' + ('ps1' if IS_WIN else 'sh')
+WDA_REPO = 'LifeArchiveProject/WeChatDataAnalysis'
 STAMP = dt.datetime.now().strftime('%Y%m%d-%H%M%S')
 # 未启用的模块，其规则不装：脚本虽会安静退出，交给 Agent 的规则却会白白启动一轮
 MODULE_RULES = {'微信': ['微信待办', '微信材料收取'], '顾问单位': ['送审收件读取', '送审收件处理'],
@@ -55,7 +62,7 @@ def secret(key, question):
     return str(ANSWERS[key]) if key in ANSWERS else getpass.getpass(f'{question}：')
 
 
-STEPS = [0, 11]
+STEPS = [0, 13]
 
 
 def step(title):
@@ -78,8 +85,28 @@ def run_ps(script, *args, capture=True):
         os.unlink(f.name)
 
 
+def node_exe():
+    """找 node：PATH 上的，config.json 里记下的绝对路径，Homebrew 的 node@24（keg-only，默认不在 PATH 上）。
+    直接重跑 python 工具/安装.py 时没有 install.sh 临时加的 PATH，不这样找就会报找不到 node。"""
+    found = shutil.which('node')
+    if found:
+        return found
+    try:
+        saved = json.loads((REPO / 'config.json').read_text(encoding='utf-8'))['工具'].get('node', '')
+        if saved and Path(saved).is_absolute() and Path(saved).exists():
+            return saved
+    except (OSError, ValueError, KeyError):
+        pass
+    if shutil.which('brew'):
+        r = subprocess.run(['brew', '--prefix', 'node@24'], capture_output=True, text=True)
+        node = Path(r.stdout.strip()) / 'bin' / 'node'
+        if r.returncode == 0 and node.exists():
+            return str(node)
+    return 'node'
+
+
 def node_cmd(*args):
-    return [shutil.which('node') or 'node', '--disable-warning=ExperimentalWarning', *map(str, args)]
+    return [node_exe(), '--disable-warning=ExperimentalWarning', *map(str, args)]
 
 
 def aa(*args):
@@ -90,6 +117,33 @@ def aa(*args):
 
 def expand(p):
     return Path(os.path.expandvars(os.path.expanduser(str(p))))
+
+
+def venv_python(venv):
+    return venv / 'Scripts' / 'python.exe' if IS_WIN else venv / 'bin' / 'python'
+
+
+def npm():
+    return shutil.which('npm') or ('npm.cmd' if IS_WIN else 'npm')
+
+
+def npm_global_root():
+    """npm 全局包目录：Windows 一般是 %APPDATA%/npm/node_modules，macOS 看 Node 怎么装的，问 npm 最准。"""
+    try:
+        r = subprocess.run([npm(), 'root', '-g'], capture_output=True, text=True, timeout=60)
+        if r.returncode == 0 and r.stdout.strip():
+            return Path(r.stdout.strip())
+    except OSError:
+        pass
+    return expand('%APPDATA%/npm/node_modules') if IS_WIN else Path('/usr/local/lib/node_modules')
+
+
+def desktop_dir():
+    if ANSWERS.get('desktop_dir'):
+        return expand(ANSWERS['desktop_dir'])
+    if IS_WIN:
+        return Path(run_ps("[Environment]::GetFolderPath('Desktop')").stdout.strip())
+    return HOME / 'Desktop'
 
 
 # 1 配置
@@ -104,7 +158,7 @@ def step_config():
     c['本人'] = ask('本人', '您的姓名（台账、待办里的"本人"）', c['本人'])
     c['同事'] = [x for x in ask('同事', '同事姓名，用顿号或逗号分隔').replace('，', '、').replace(',', '、').split('、') if x]
     c['地名停用词'] = [x for x in ask('地名停用词', '本地常见的市、省名，如 某某市、某某省，用顿号分隔').replace('，', '、').split('、') if x]
-    root = ask('资料根目录', '案件资料的根目录', 'D:/资料').replace('\\', '/')
+    root = ask('资料根目录', '案件资料的根目录', 'D:/资料' if IS_WIN else '~/资料').replace('\\', '/')
     c['资料根目录'] = [root]
     d = c['目录']
     d['本人目录'] = ask('本人目录', '本人的工作目录', root)
@@ -115,12 +169,21 @@ def step_config():
     for k in ('单次案件', '传票扫描'):
         if d[k] and not expand(d[k]).exists() and yes(f'mkdir_{k}', f'{d[k]} 不存在，现在新建？'):
             expand(d[k]).mkdir(parents=True, exist_ok=True)
-    c['微信']['启用'] = yes('微信', '启用微信模块？（读本机微信 4.x 数据库，需自备 WeChatDataAnalysis 导出的密钥）', False)
+    if not IS_WIN:
+        # 模板里是 Windows 的默认值，换成 macOS 的
+        c['工具']['lark_cli'] = ''
+        c['工具']['funasr_python'] = '~/.funasr-local/venv/bin/python'
+        c['工具']['中文字体'] = c['工具']['中文粗体'] = '/System/Library/Fonts/PingFang.ttc'
+        c['微信']['密钥文件'] = '~/Library/Application Support/wechat-data-analysis-desktop/output/account_keys.json'
+    c['微信']['启用'] = yes('微信', '启用微信模块？（读本机微信 4.x 数据库，需 WeChatDataAnalysis 取得的密钥，后面一步会提示安装）', False)
     c['顾问单位']['启用'] = yes('顾问单位', '启用顾问单位送审模块？（需自备 guwen-review skill）', False)
     if c['顾问单位']['启用']:
         d['送审收件清单'] = ask('送审收件清单', '送审收件清单文件路径', f"{d['顾问单位'] or root}/_微信收件/收件清单.json")
         print('   请照 示例/units.example.json、示例/inbox.example.json 写好自己的单位参数，并在 config.json 的「顾问单位」里指过去。')
     c['工具']['知识库刷新脚本'] = ask('知识库刷新脚本', '知识库每日刷新脚本路径（没有留空）')
+    # 记绝对路径：登录自启的程序拿不到终端里的 PATH
+    if Path(node_exe()).is_absolute():
+        c['工具']['node'] = Path(node_exe()).as_posix()
     path.write_text(json.dumps(c, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'   已写入 {path}')
     return c
@@ -191,14 +254,32 @@ def step_engine(agent):
     if not yes('engine_install', '没装 agent-autoloop，现在从 GitHub 下载官方安装脚本安装？'):
         print('   跳过。规则不会自动运行；以后装好再重跑本向导。')
         return False
-    tmp = Path(tempfile.gettempdir()) / f'agent-autoloop-install-{STAMP}.ps1'
-    urllib.request.urlretrieve(AA_INSTALL, tmp)
+    # 上游 init --agent claude 在找不到 claude 时会一直卡住不退出（2026-11-22 在 Ubuntu 上实测）
+    if agent['kind'] == 'claude' and not shutil.which('claude'):
+        print('   找不到 claude 命令，规则引擎先不装：装好并登录 Claude Code 后重跑本向导。其余步骤照常继续。')
+        return False
+    tmp = Path(tempfile.gettempdir()) / f'agent-autoloop-install-{STAMP}.{"ps1" if IS_WIN else "sh"}'
+    # raw.githubusercontent.com 在国内常被拦，拦了就从 GitHub API 取同一个文件
+    api = 'https://api.github.com/repos/KKKKhazix/agent-autoloop/contents/' + AA_INSTALL.rsplit('/', 1)[1]
+    for url, headers in ((AA_INSTALL, {}), (api, {'Accept': 'application/vnd.github.raw'})):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'tianshu-installer', **headers})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                tmp.write_bytes(r.read())
+            break
+        except OSError as e:
+            print(f'   下载安装脚本失败（{url.split("/")[2]}：{e}）')
+    else:
+        print('   连不上 GitHub，规则引擎这次没装；网络通了再重跑本向导。其余步骤照常继续。')
+        return False
     args = ['--agent', 'claude'] if agent['kind'] == 'claude' else ['--command', agent['template']]
     if ANSWERS.get('engine_no_service'):
         args.append('--no-service')
     if ANSWERS.get('engine_port'):
         args += ['--port', str(ANSWERS['engine_port'])]
-    r = subprocess.run([shell(), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(tmp), *args])
+    # 上游 Windows 用 install.ps1、macOS 用 install.sh，参数相同
+    launcher = [shell(), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'] if IS_WIN else ['sh']
+    r = subprocess.run([*launcher, str(tmp), *args])
     tmp.unlink(missing_ok=True)
     if r.returncode != 0 or not AA_PROGRAM.exists():
         print('   引擎没装好，请看上面的报错；装好后重跑本向导。')
@@ -256,14 +337,16 @@ def pip_into(py, *pkgs, backend=None):
 
 
 def new_venv(path):
-    py = path / 'Scripts' / 'python.exe'
+    py = venv_python(path)
     if not py.exists():
         uv('venv', path, '--python', '3.12', '--seed', check=True)
     return py
 
 
 def gpu_info():
-    """返回 (显卡名, 驱动支持的 CUDA 主次版本) 或 None。"""
+    """返回 (显卡名, 驱动支持的 CUDA 主次版本) 或 None。macOS 没有 NVIDIA 显卡，直接返回 None。"""
+    if IS_MAC:
+        return None
     try:
         name = subprocess.run(['nvidia-smi', '--query-gpu=name', '--format=csv,noheader'], capture_output=True,
                               text=True, timeout=20).stdout.strip().splitlines()[0]
@@ -316,18 +399,21 @@ def write_mineru_token(token, targets):
 def step_mineru(targets):
     step('7/11 扫描件识别 MinerU（可选）')
     gpu = gpu_info()
-    print(f'   显卡：{gpu[0]}，驱动支持 CUDA {gpu[1][0]}.{gpu[1][1]}' if gpu else '   没检测到 NVIDIA 显卡')
-    print('   local：本机识别，文件不出本机，首次识别时自动下载约 4.6 GB 模型' + ('' if gpu else '（无显卡时很慢）')
+    apple = IS_MAC and platform.machine() == 'arm64'
+    print(f'   显卡：{gpu[0]}，驱动支持 CUDA {gpu[1][0]}.{gpu[1][1]}' if gpu
+          else '   Apple 芯片：本机识别走 MPS 加速，比 NVIDIA 显卡慢' if apple else '   没检测到 NVIDIA 显卡')
+    print('   local：本机识别，文件不出本机，首次识别时自动下载约 4.6 GB 模型' + ('' if gpu or apple else '（无显卡时很慢）')
           + '\n   cloud：MinerU 云端识别，文件会上传，需申请 Token\n   skip：跳过（传票入库仍可按文件名和文字层登记）')
     mode = ask('mineru', '选 local、cloud 或 skip', 'local' if gpu else 'cloud')
     if mode == 'local':
         py = new_venv(HOME / '.mineru-local' / 'venv')
         print(f'   独立环境：{py.parent.parent}，安装 MinerU 4（下载量较大，请耐心等）')
-        tags = [tag for need, tag in CUDA_BACKENDS if gpu and gpu[1] >= need] + ['cpu']
+        # macOS 的 PyPI torch 自带 MPS 支持，不指定 CUDA 源
+        tags = ['默认'] if IS_MAC else [tag for need, tag in CUDA_BACKENDS if gpu and gpu[1] >= need] + ['cpu']
         used = ''
         for t in tags:
             print(f'   用 {t} 版 PyTorch 安装……')
-            if pip_into(py, '-U', 'mineru[torch]>=4.0,<5', backend=t):
+            if pip_into(py, '-U', 'mineru[torch]>=4.0,<5', backend=None if t == '默认' else t):
                 used = t
                 break
         if not used:
@@ -338,7 +424,7 @@ def step_mineru(targets):
             print(f'   已装 {used} 版 PyTorch，显卡可用' if ok
                   else '   显卡没用上，MinerU 会用 CPU 跑（慢），可按 skills/mineru-ocr/SKILL.md 手动处理。')
         if not DRY:
-            kit = py.with_name('mineru-kit.exe')
+            kit = py.with_name('mineru-kit.exe' if IS_WIN else 'mineru-kit')
             print('   本机 MinerU 已就绪' if kit.exists() else f'   没找到 {kit}，本机通道不可用，识别会走云端。')
         print('   建议再配一个云端 Token，本机识别失败时自动回落。')
     if mode in ('local', 'cloud'):
@@ -347,9 +433,124 @@ def step_mineru(targets):
             write_mineru_token(token, targets)
 
 
-# 6 飞书
+# 8 微信：数据库密钥由第三方 WeChatDataAnalysis 取得，本仓库不含取密钥的代码，这一步只提示安装、指路
+def wda_apps():
+    if IS_WIN:
+        return [expand('%LOCALAPPDATA%/Programs/WeChatDataAnalysis/WeChatDataAnalysis.exe')]
+    return [Path('/Applications/WeChatDataAnalysis.app'), HOME / 'Applications' / 'WeChatDataAnalysis.app']
+
+
+def wda_keys_candidates():
+    return [expand('%APPDATA%/wechat-data-analysis-desktop/output/account_keys.json')] if IS_WIN else \
+        [HOME / 'Library' / 'Application Support' / d / 'output' / 'account_keys.json'
+         for d in ('wechat-data-analysis-desktop', 'WeChatDataAnalysis')]
+
+
+def github_json(url):
+    req = urllib.request.Request(url, headers={'User-Agent': 'tianshu-installer', 'Accept': 'application/vnd.github+json'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
+def wda_download():
+    """取 GitHub 最新发布里本系统的安装包，按官方 SHA256SUMS 校验。返回本地路径或 None。"""
+    try:
+        rel = github_json(f'https://api.github.com/repos/{WDA_REPO}/releases/latest')
+    except Exception as e:  # noqa: BLE001
+        print(f'   读不到最新版本信息：{e}')
+        return None
+    assets = {a['name']: a['browser_download_url'] for a in rel.get('assets', [])}
+    if IS_WIN:
+        name = next((n for n in assets if n.endswith('-Setup.exe')), '')
+        sums = 'SHA256SUMS.txt'
+    else:
+        arch = 'arm64' if platform.machine() == 'arm64' else 'x64'
+        name = next((n for n in assets if n.endswith(f'-mac-{arch}.dmg')), '')
+        sums = 'SHA256SUMS-macos.txt'
+    if not name:
+        print(f'   {rel.get("tag_name", "最新版")} 没有适合本机的安装包'
+              + ('（目前只发布了 Apple 芯片版，Intel 芯片的 Mac 用不了）' if IS_MAC else '') + '。')
+        return None
+    dest = Path(tempfile.gettempdir()) / name
+    print(f'   下载 {rel.get("tag_name", "")} {name}（约 {round(dict((a["name"], a["size"]) for a in rel["assets"])[name] / 2**20)} MB）……')
+    try:
+        with urllib.request.urlopen(urllib.request.Request(assets[name], headers={'User-Agent': 'tianshu-installer'}),
+                                    timeout=60) as r, dest.open('wb') as f:
+            total, done, shown = int(r.headers.get('Content-Length') or 0), 0, -1
+            while chunk := r.read(1 << 20):
+                f.write(chunk)
+                done += len(chunk)
+                if total and done * 10 // total != shown:
+                    shown = done * 10 // total
+                    print(f'   {shown * 10}%')
+    except Exception as e:  # noqa: BLE001
+        print(f'   下载失败：{e}。可在浏览器打开 https://github.com/{WDA_REPO}/releases/latest 手动下载 {name}。')
+        return None
+    want = ''
+    if sums in assets:
+        with urllib.request.urlopen(urllib.request.Request(assets[sums], headers={'User-Agent': 'tianshu-installer'}),
+                                    timeout=30) as r:
+            for line in r.read().decode('utf-8', 'replace').splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and parts[-1].lstrip('*') == name:
+                    want = parts[0].lower()
+    got = hashlib.sha256(dest.read_bytes()).hexdigest()
+    if want and got != want:
+        print(f'   校验不通过（应为 {want}，实为 {got}），已删除，未安装。')
+        dest.unlink(missing_ok=True)
+        return None
+    print(f'   SHA256 {"与官方一致" if want else "（官方未提供校验值）"}：{got}')
+    return dest
+
+
+def step_wechat(c):
+    step('8/12 微信数据库密钥 WeChatDataAnalysis（可选）')
+    if not c['微信']['启用']:
+        print('   微信模块没启用，跳过。')
+        return
+    keys = expand(c['微信']['密钥文件'])
+    found = next((p for p in [keys, *wda_keys_candidates()] if p.exists()), None)
+    if found:
+        c['微信']['密钥文件'] = found.as_posix()
+        print(f'   已有密钥文件：{found}')
+        return
+    print(f'   微信模块要用 WeChatDataAnalysis（第三方开源项目 https://github.com/{WDA_REPO}）从本机微信 4.x 取得数据库密钥，'
+          '\n   本仓库不含取密钥的代码。只对本人电脑上的本人账号使用，并确认符合所在单位制度和相关法律法规。')
+    app = next((p for p in wda_apps() if p.exists()), None)
+    if app:
+        print(f'   已安装：{app}')
+    elif yes('wda_install', '没装 WeChatDataAnalysis，现在从 GitHub 下载最新版安装包？（约 400 MB）'):
+        pkg = wda_download()
+        if pkg and IS_WIN:
+            print('   正在打开安装程序，按提示装完再回来。')
+            subprocess.run([str(pkg)])
+        elif pkg:
+            subprocess.run(['open', str(pkg)])
+            print('   已打开安装镜像：把 WeChatDataAnalysis 拖进「应用程序」文件夹；第一次打开若提示无法验证开发者，'
+                  '\n   在「应用程序」里按住 control 点它选「打开」。')
+    else:
+        print(f'   以后可到 https://github.com/{WDA_REPO}/releases/latest 下载安装。')
+    print('   取密钥：先登录电脑版微信，再打开 WeChatDataAnalysis，按它的界面提示取得数据库密钥（解密）。'
+          '\n   它会把密钥存进 account_keys.json，微信模块就读这个文件。')
+    if not yes('wda_done', '已经在 WeChatDataAnalysis 里取好密钥了？（选否可以以后再做，重跑本向导即可）', False):
+        print(f'   先跳过。取好后重跑安装向导，或把密钥文件路径填进 config.json 的 微信.密钥文件（默认 {keys}）。')
+        return
+    found = next((p for p in [keys, *wda_keys_candidates()] if p.exists()), None)
+    if not found:
+        typed = ask('wda_keys', '没在默认位置找到 account_keys.json，请填它的完整路径（留空跳过）')
+        found = expand(typed) if typed and expand(typed).exists() else None
+    if found:
+        c['微信']['密钥文件'] = found.as_posix()
+        print(f'   已记下密钥文件：{found}')
+    else:
+        print('   还是没找到，先跳过；找到后填进 config.json 的 微信.密钥文件。')
+
+
+# 9 飞书
 def lark_js(c):
-    return expand(c['工具'].get('lark_cli') or '%APPDATA%/npm/node_modules/@larksuite/cli/scripts/run.js')
+    if c['工具'].get('lark_cli'):
+        return expand(c['工具']['lark_cli'])
+    return npm_global_root() / '@larksuite' / 'cli' / 'scripts' / 'run.js'
 
 
 def capture_open_id(js, seconds=180):
@@ -385,11 +586,16 @@ def step_feishu(c):
         if not yes('lark_install', '没装 lark-cli，现在用 npm 安装 @larksuite/cli？'):
             c['飞书']['启用'] = False
             return ''
-        subprocess.run([shutil.which('npm') or 'npm.cmd', 'install', '-g', '@larksuite/cli'])
+        subprocess.run([npm(), 'install', '-g', '@larksuite/cli'])
+        js = lark_js(c)
     if not js.exists():
         print(f'   没找到 {js}；装好 lark-cli 后把它的 scripts/run.js 路径填进 config.json 的 工具.lark_cli。')
         c['飞书']['启用'] = False
         return ''
+    # 写绝对路径：登录自启的程序（尤其 macOS 的 LaunchAgent）拿不到终端里的 PATH，找不到 node 和 lark-cli
+    c['工具']['lark_cli'] = js.as_posix()
+    if shutil.which('node'):
+        c['工具']['node'] = Path(shutil.which('node')).as_posix()
     doctor = subprocess.run(node_cmd(js, 'doctor'), capture_output=True, text=True, encoding='utf-8', errors='replace')
     if '"config_file"' in doctor.stdout and '"not configured"' in doctor.stdout:
         print('   lark-cli 还没绑定飞书应用：接下来会给出一个网址，在浏览器里打开按提示建好应用。')
@@ -402,11 +608,38 @@ def step_feishu(c):
         oid = capture_open_id(js)
         print(f'   获取到：{oid}' if oid else '   没收到消息。以后可手工填 config.json 的 飞书.本人open_id。')
     c['飞书'].update({'启用': bool(oid), '本人open_id': oid})
-    if oid and yes('feishu_autostart', '登录 Windows 时自动启动飞书收消息程序？'):
-        r = run_ps(TASK_PS, '天枢中台-飞书收短信', PYW, REPO / '脚本' / '飞书收短信.py', REPO)
-        print('   已注册计划任务「天枢中台-飞书收短信」并启动' if r.returncode == 0 else f'   计划任务没建成：{r.stderr.strip()[-300:]}')
-    print('   晨报晚报、提问卡片要推到飞书，还需在 agent-autoloop 里接飞书通道，见 ~/.agent-autoloop/app/docs/ 的通道一节。')
+    if oid and yes('feishu_autostart', '登录电脑时自动启动飞书收消息程序？'):
+        autostart('feishu-sms', '天枢中台-飞书收短信', REPO / '脚本' / '飞书收短信.py')
+    print('   请再确认这个应用已订阅「卡片回传交互」（长连接），否则卡片能推到飞书但点了没反应。'
+          '后面合并规则时会自动接好飞书通道。注意：同一个飞书应用只能在一台电脑上收卡片点击。')
     return oid
+
+
+# 10 手机聊天桥接 claude-to-im：在飞书等 IM 里直接和本机的 Claude Code 对话
+def step_im_bridge(targets):
+    step('10/13 手机聊天桥接 claude-to-im（可选）')
+    dirs = [t / 'claude-to-im' for t in targets if (t / 'claude-to-im' / 'package.json').exists()]
+    if not dirs:
+        print('   claude-to-im 没装进 Agent 的 skill 目录（只有 Claude Code、Codex 能用，或上一步选了不覆盖），跳过。')
+        return
+    if not yes('im_bridge', '安装手机聊天桥接？（在飞书、微信等里直接和本机 Claude 对话、发文件和语音；npm 依赖约 400 MB）', False):
+        print(f'   以后要用：在 {dirs[0]} 下按 skills/claude-to-im/NOTICE.md 安装，或重跑本向导。')
+        return
+    for d in dirs:
+        # 核心库先装（它的 npm install 会顺带编译 dist），skill 再按 file: 依赖链过去并打包 daemon
+        for cwd, args in ((d / 'vendor' / 'Claude-to-IM', ['install']), (d, ['install']), (d, ['run', 'build'])):
+            print(f'   {cwd.name}：npm {" ".join(args)}……')
+            r = subprocess.run([npm(), *args, '--no-fund', '--no-audit'] if args == ['install'] else [npm(), *args], cwd=cwd)
+            if r.returncode:
+                print(f'   没成功，请看上面的报错；可在 {cwd} 手动运行 npm {" ".join(args)}。')
+                return
+    tools = HOME / '.claude-to-im' / 'tools'
+    tools.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(dirs[0] / 'tools' / '识别飞书媒体.py', tools / '识别飞书媒体.py')
+    start = 'pwsh -File "' + str(dirs[0] / 'scripts' / 'start-bridge.ps1') + '"' if IS_WIN else '/claude-to-im start'
+    print('   装好了。接下来在 Claude Code 里输入 /claude-to-im setup，按提示填 IM 机器人的凭据（飞书要另建一个应用，'
+          f'或复用前面的应用但不要与中台同时监听），再启动：{start}。'
+          '\n   语音、视频识别要 ffmpeg 和前面装的 FunASR。')
 
 
 TASK_PS = r'''param($Name, $Exe, $Script, $Dir)
@@ -416,6 +649,39 @@ $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBat
 Register-ScheduledTask -TaskName $Name -Action $a -Trigger $t -Settings $s -Force | Out-Null
 Start-ScheduledTask -TaskName $Name
 '''
+
+LAUNCH_AGENT = '''<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>{label}</string>
+  <key>ProgramArguments</key><array><string>{python}</string><string>{script}</string></array>
+  <key>WorkingDirectory</key><string>{cwd}</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>{log}</string>
+</dict>
+</plist>
+'''
+
+
+def autostart(key, title, script):
+    """登录时自动启动常驻脚本并立即拉起：Windows 注册计划任务，macOS 写 LaunchAgent。"""
+    if IS_WIN:
+        r = run_ps(TASK_PS, title, PYW, script, REPO)
+        print(f'   已注册计划任务「{title}」并启动' if r.returncode == 0 else f'   计划任务没建成：{r.stderr.strip()[-300:]}')
+        return
+    from xml.sax.saxutils import escape
+    label = f'cn.tianshu.{key}'
+    plist = HOME / 'Library' / 'LaunchAgents' / f'{label}.plist'
+    plist.parent.mkdir(parents=True, exist_ok=True)
+    (REPO / '日志').mkdir(exist_ok=True)
+    plist.write_text(LAUNCH_AGENT.format(label=label, python=escape(str(PY)), script=escape(str(script)),
+                                         cwd=escape(str(REPO)), log=escape(str(REPO / '日志' / f'{key}.err.log'))),
+                     encoding='utf-8')
+    subprocess.run(['launchctl', 'unload', str(plist)], capture_output=True)
+    r = subprocess.run(['launchctl', 'load', '-w', str(plist)], capture_output=True, text=True)
+    print(f'   已写 {plist} 并启动' if r.returncode == 0 else f'   LaunchAgent 没装上：{(r.stderr or r.stdout).strip()[-300:]}')
 
 
 # 7 规则
@@ -475,7 +741,36 @@ def step_rules(c, agent, oid):
         print('   规则校验没通过，已恢复原规则：\n' + (chk.stdout + chk.stderr).strip()[-800:])
         return False
     print(f'   已合并 {len(rules)} 条规则（未启用模块跳过 {len(drop)} 条），校验通过；原规则备份在 {backup.name}')
+    if oid:
+        connect_feishu_channel(oid)
     return True
+
+
+def connect_feishu_channel(oid):
+    """接飞书通道（卡片推到飞书、在飞书里点选回答）。rules.json 那一半（通道名、谁能回答）上面合并规则时已写；
+    这里写 agent-autoloop 的 config.json：通道密钥和本人 open_id，写完重启中台生效。"""
+    path = AA_HOME / 'config.json'
+    conf = json.loads(path.read_text(encoding='utf-8'))
+    ch = conf.setdefault('channels', {}).setdefault('feishu', {})
+    if ch.get('key') and ch.get('user') == oid:
+        print('   飞书通道已接好')
+        return
+    if not ch.get('key'):
+        r = aa('key', 'new', 'channel', 'feishu')
+        key = (r.stdout or '').strip().splitlines()[-1:] if r.returncode == 0 else []
+        if not key:
+            print('   飞书通道密钥没拿到，卡片暂时推不到飞书：' + (r.stdout + r.stderr).strip()[-300:])
+            return
+        ch['key'] = key[0].strip()
+    ch['user'] = oid
+    shutil.copy2(path, path.with_name(f'config.json.bak-tianshu-{STAMP}'))
+    path.write_text(json.dumps(conf, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    if ANSWERS.get('engine_no_service'):
+        print('   飞书通道已写入中台配置；中台没装成服务，下次运行 agent-autoloop up 时生效。')
+        return
+    r = aa('service', 'install')
+    print('   飞书通道已接好，中台已重启，晨报晚报和待决定卡片会推到飞书。' if r.returncode == 0
+          else '   飞书通道已写入，但中台重启没成功，请运行 agent-autoloop service install：' + (r.stdout + r.stderr).strip()[-300:])
 
 
 # 8 面板
@@ -485,15 +780,28 @@ $s.TargetPath = $Exe; $s.Arguments = $Arg; $s.WorkingDirectory = $Dir; $s.Save()
 '''
 
 
+PANEL_COMMAND = '''#!/bin/sh
+# 天枢中台面板：双击启动本机面板并打开浏览器；面板已在运行时只打开浏览器。关掉这个终端窗口即停止面板
+cd {repo}
+exec {python} 面板/server.py
+'''
+
+
 def step_panel():
     step('8/9 面板')
+    server = REPO / '面板' / 'server.py'
     if not yes('panel_shortcut', '在桌面放一个「天枢中台面板」快捷方式？'):
-        print(f'   以后运行 {PY} 面板\\server.py 打开面板。')
+        print(f'   以后运行 {PY} {server} 打开面板。')
         return
-    desk = ANSWERS.get('desktop_dir') or run_ps("[Environment]::GetFolderPath('Desktop')").stdout.strip()
-    lnk = Path(desk) / '天枢中台面板.lnk'
-    r = run_ps(SHORTCUT_PS, lnk, PYW, f'"{REPO / "面板" / "server.py"}"', REPO)
-    print(f'   已放在 {lnk}' if r.returncode == 0 and lnk.exists() else f'   快捷方式没建成：{r.stderr.strip()[-300:]}')
+    if IS_WIN:
+        lnk = desktop_dir() / '天枢中台面板.lnk'
+        r = run_ps(SHORTCUT_PS, lnk, PYW, f'"{server}"', REPO)
+        print(f'   已放在 {lnk}' if r.returncode == 0 and lnk.exists() else f'   快捷方式没建成：{r.stderr.strip()[-300:]}')
+        return
+    cmd = desktop_dir() / '天枢中台面板.command'
+    cmd.write_text(PANEL_COMMAND.format(repo=shlex.quote(str(REPO)), python=shlex.quote(str(PY))), encoding='utf-8')
+    cmd.chmod(0o755)
+    print(f'   已放在 {cmd}（双击启动；第一次若提示无法验证开发者，按住 control 点它选「打开」）')
 
 
 # 9 自检
@@ -528,7 +836,9 @@ def main():
     targets = step_skills(agent)
     step_funasr(c)
     step_mineru(targets)
+    step_wechat(c)
     oid = step_feishu(c)
+    step_im_bridge(targets)
     save_config(c)
     step_rules(c, agent, oid)
     step_panel()

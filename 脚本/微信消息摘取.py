@@ -153,8 +153,8 @@ def funasr_ready():
     if not server or not server.exists():
         return False
     py = cfg.path('工具.funasr_python')
-    subprocess.Popen([str(py) if py and py.exists() else sys.executable, str(server)], cwd=server.parent, creationflags=0x08000000,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.Popen([str(py) if py and py.exists() else str(cfg.console_python()), str(server)], cwd=server.parent,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **cfg.NO_WINDOW)
     for _ in range(90):
         time.sleep(2)
         if up():

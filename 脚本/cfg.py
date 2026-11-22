@@ -1,13 +1,42 @@
 """读取天枢中台的本机配置。
 
 配置文件默认是仓库根目录的 config.json（从 config.example.json 复制后填写），
-也可用环境变量 TIANSHU_CONFIG 指到别处。所有路径支持 ~ 和 %APPDATA% 这类环境变量。
+也可用环境变量 TIANSHU_CONFIG 指到别处。所有路径支持 ~ 和 %APPDATA%、$HOME 这类环境变量。
+另收几处 Windows 与 macOS 的差异（后台进程不弹窗、打开文件、虚拟环境里的 python 位置），各脚本统一从这里取。
 """
 import json
 import os
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+IS_WIN = os.name == 'nt'
+IS_MAC = sys.platform == 'darwin'
+# 后台起子进程时不弹黑窗口：只有 Windows 有这个参数，其他系统传了会报错
+NO_WINDOW = {'creationflags': 0x08000000} if IS_WIN else {}
+TMP = Path(tempfile.gettempdir())
+
+
+def venv_python(venv):
+    """虚拟环境里的 python：Windows 在 Scripts\\python.exe，macOS、Linux 在 bin/python。"""
+    venv = Path(venv)
+    return venv / 'Scripts' / 'python.exe' if IS_WIN else venv / 'bin' / 'python'
+
+
+def console_python():
+    """带控制台的 python。Windows 上面板、飞书收消息由 pythonw 启动，起子服务要换回 python.exe。"""
+    exe = Path(sys.executable)
+    return exe.with_name('python.exe') if IS_WIN and exe.name.lower() == 'pythonw.exe' else exe
+
+
+def open_path(p):
+    """用系统默认程序打开文件或文件夹。"""
+    if IS_WIN:
+        os.startfile(str(p))
+    else:
+        subprocess.Popen(['open' if IS_MAC else 'xdg-open', str(p)])
 FILE = Path(os.environ.get('TIANSHU_CONFIG') or ROOT / 'config.json')
 if not FILE.exists():
     raise SystemExit(f'缺少配置文件 {FILE}：请把 config.example.json 复制为 config.json 并按注释填写')
@@ -73,6 +102,9 @@ def inbox():
 
 
 def hub_config():
-    """agent-autoloop 中台的连接配置（url、owner 密钥）。"""
+    """agent-autoloop 中台的连接配置（url、owner 密钥）。还没装规则引擎时给一个连不上的占位地址，
+    面板、晚报照常运行，只在中台状态处提示连不上，不在启动时就报错退出。"""
     p = path('中台.配置文件', '~/.agent-autoloop/config.json')
+    if not p.exists():
+        return {'url': 'http://127.0.0.1:1', 'owner': '', 'source': {'key': ''}}
     return json.loads(p.read_text(encoding='utf-8'))
