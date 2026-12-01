@@ -26,6 +26,13 @@
       "use": "claude",
       "timeout": 120
     },
+    "assistant-full": {
+      "name": "Agent 助理（天枢令，最高权限）",
+      "worker": "my-pc",
+      "use": "claude",
+      "access": "full",
+      "timeout": 120
+    },
     "brief-script": {
       "name": "晨报脚本",
       "worker": "my-pc",
@@ -246,6 +253,21 @@
       "group": "assistant",
       "resume": true,
       "parallel": 1
+    },
+    {
+      "name": "天枢令",
+      "when": {
+        "source": "local",
+        "types": [
+          "command.task"
+        ]
+      },
+      "to": "assistant-full",
+      "cwd": "D:/tianshu",
+      "prompt": "按 手册/天枢令.md 处理。",
+      "group": "command",
+      "resume": true,
+      "parallel": 2
     },
     {
       "name": "法院短信",

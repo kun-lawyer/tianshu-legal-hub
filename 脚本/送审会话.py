@@ -24,7 +24,7 @@ sys.path.insert(0, str(HERE))
 import cfg  # noqa: E402
 import 微信库  # noqa: E402
 import 微信材料收取 as 材料  # noqa: E402
-from 微信消息摘取 import text_of  # noqa: E402
+from 微信消息摘取 import text_of, transcribe_voices  # noqa: E402
 
 # 由送审收件归档时调起，那时送审收件还开着 wx_live_inbox 里的库，这里另用一个目录
 if __name__ == '__main__':
@@ -74,7 +74,7 @@ def find_sender(name, around):
 def chat_rows(talker, start, end):
     """该会话窗口内全部消息：(时间戳, 发送人 wxid, 文字)。"""
     table = 'Msg_' + hashlib.md5(talker.encode()).hexdigest()
-    rows = []
+    rows, voices = [], {}
     store = 微信库.account()[1]
     for i in range(10):
         rel = f'message/message_{i}.db'
@@ -85,15 +85,25 @@ def chat_rows(talker, start, end):
             if not con.execute("SELECT 1 FROM sqlite_master WHERE name=?", (table,)).fetchone():
                 continue
             ids = {rid: u for rid, u in con.execute('SELECT rowid, user_name FROM Name2Id')}
-            for ct, lt, sid, mc in con.execute(
-                    f'SELECT create_time, local_type, real_sender_id, message_content FROM "{table}" '
+            for ct, lt, sid, mc, lid in con.execute(
+                    f'SELECT create_time, local_type, real_sender_id, message_content, local_id FROM "{table}" '
                     f'WHERE create_time BETWEEN ? AND ? ORDER BY create_time', (start, end)):
                 t = text_of(lt, mc)
                 if t and not (lt >> 32 == 74):
-                    rows.append((ct, ids.get(sid, ''), t))
+                    rows.append((ct, ids.get(sid, ''), t, lid))
+                    if t == '[语音]':
+                        voices[(talker, ct, lid)] = None
         finally:
             con.close()
-    return sorted(set(rows))
+    # 客户的语音就是客户要求：转成文字再画进截图，不推给本人回听
+    transcribe_voices(voices)
+    out = []
+    for ct, sender, t, lid in rows:
+        if t == '[语音]':
+            heard = voices.get((talker, ct, lid))
+            t = f'[语音转写] {heard}' if heard else '[语音 未转写]'
+        out.append((ct, sender, t))
+    return sorted(set(out))
 
 
 def wrap(text, font, width):
@@ -145,6 +155,8 @@ def main():
     ap.add_argument('--hours', type=float, default=12)
     a = ap.parse_args()
     folder = Path(a.folder)
+    # 无人值守时建目录的命令会被拦，新事项文件夹由本脚本建
+    folder.mkdir(parents=True, exist_ok=True)
     t0 = dt.datetime.strptime(a.since, '%Y-%m-%d %H:%M').replace(tzinfo=BJ).timestamp()
     sender, talker = a.sender, a.talker
     if not sender and a.name:
@@ -192,8 +204,18 @@ def main():
     img = folder / f'客户要求（{day.month}.{day.day}）.png'
     who = 材料.session(材料.display)(sender)
     render(rows, f'微信会话：{who}  {day:%Y-%m-%d}', img, me)
-    texts = [t for _, s, t in rows if s not in me and not t.startswith('[')]
-    print('送审会话: ' + json.dumps({'image': str(img), 'added': added, 'missing': missing,
+    texts = [t for _, s, t in rows if s not in me and (not t.startswith('[') or t.startswith('[语音转写]'))]
+    voice_md = None
+    if any(t.startswith('[语音') for _, _, t in rows):
+        voice_md = folder / f'语音转写（{day.month}.{day.day}）.md'
+        lines = [f'# 微信会话（含语音转写）：{who}  {day:%Y-%m-%d}', '',
+                 '> 语音由本机 FunASR 转写，人名、数字、术语可能识别有误；写进对外文书前回听原声核对。', '']
+        for ct, s, t in rows:
+            name = (ME or '我') if s in me else who
+            lines.append(f'- **{dt.datetime.fromtimestamp(ct, BJ):%H:%M:%S} {name}**：{t}')
+        voice_md.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    print('送审会话: ' + json.dumps({'image': str(img), 'voice_md': str(voice_md) if voice_md else None,
+                                    'added': added, 'missing': missing,
                                     'client_text': texts}, ensure_ascii=False))
 
 

@@ -68,9 +68,13 @@ def paths(key):
     return [_expand(p) for p in get(key, []) or [] if p]
 
 
+# 默认开启的模块：config.json 没写这一项（如 1.2.0 以前装的）也算开启，写了 false 才关
+DEFAULT_ON = {'天枢令'}
+
+
 def enabled(module):
-    """可选模块开关：微信、飞书、送审收件、知识库。"""
-    return bool(get(f'{module}.启用', False))
+    """可选模块开关：微信、飞书、送审收件、知识库、天枢令。"""
+    return bool(get(f'{module}.启用', module in DEFAULT_ON))
 
 
 def load_json(key, default=None):

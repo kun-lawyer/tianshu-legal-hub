@@ -593,6 +593,19 @@ def unit_lit_root(unit):
     return root
 
 
+def registered_folder(t):
+    """面板或本人在 日志/案件卷宗.json 里登记过的卷宗（键为案件 id 或「t:案子简称」）。
+    卷宗文件名不带新案号、目录名又只有一方字号的老案子，只靠案号和字号认不出，会被误建新目录。"""
+    try:
+        saved = json.loads((ROOT / '日志' / '案件卷宗.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return ''
+    for k in (t.get('case_id'), f"t:{ldg.group_key(t) or t.get('case_name') or ''}"):
+        if k and saved.get(k) and Path(saved[k]).is_dir():
+            return saved[k]
+    return ''
+
+
 def new_case_folder(t, g):
     """新诉讼案件（说明里有案号）在资料根目录里找不到卷宗时新建，返回 (目录, 依据)；不是新诉讼案件返回 ('', '')，
     是新案件但定不了放哪返回 ('', 原因)。放哪按识别：
@@ -844,6 +857,8 @@ def auto():
         if not b:
             g = guess(t)
             nofolder = state.setdefault('nofolder', {})
+            if g['chats'] and not g['folder']:
+                g['folder'] = registered_folder(t)
             if g['chats'] and not g['folder'] and t['id'] not in nofolder:
                 made, why = new_case_folder(t, g)
                 if made:

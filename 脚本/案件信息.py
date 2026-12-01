@@ -278,6 +278,16 @@ def talk(mat, chats, n=3):
     import 微信消息摘取 as pick
     wx = mat.微信库
     store, me = wx.account()[1], mat.account()['wxid']
+    # 绑定的私聊往往是客户经办人，本案以外的送审也走这个会话；送审收件已归档的件，前后两小时的消息不算本案沟通（与 review_pass 同一口径）
+    skip = []
+    try:
+        for it in json.loads(mat.REVIEW_MANIFEST.read_text(encoding='utf-8')):
+            if it.get('status') == '已归档' and it.get('chat') in (None, '', '私聊') and it.get('sender') and it.get('received'):
+                t0 = int(dt.datetime.strptime(it['received'], '%Y-%m-%d %H:%M').replace(
+                    tzinfo=dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))).timestamp())
+                skip.append((it['sender'], t0 - mat.REVIEW_WINDOW, t0 + mat.REVIEW_WINDOW))
+    except (OSError, ValueError, AttributeError):  # 没配送审收件清单时 REVIEW_MANIFEST 为 None
+        pass
     rows = []
     for i in range(10):
         rel = f'message/message_{i}.db'
@@ -289,7 +299,9 @@ def talk(mat, chats, n=3):
             t = 'Msg_' + hashlib.md5(c['id'].encode()).hexdigest()
             if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (t,)).fetchone():
                 continue
-            for ct, lt, sid, content in con.execute(f'SELECT create_time, local_type, real_sender_id, message_content FROM "{t}" ORDER BY create_time DESC LIMIT 8'):
+            for ct, lt, sid, content in con.execute(f'SELECT create_time, local_type, real_sender_id, message_content FROM "{t}" ORDER BY create_time DESC LIMIT 40'):
+                if any(s == c['id'] and lo <= ct <= hi for s, lo, hi in skip):
+                    continue
                 body = pick.text_of(lt, content)
                 if body:
                     sender = ids.get(sid, '')

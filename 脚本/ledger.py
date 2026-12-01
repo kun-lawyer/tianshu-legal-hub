@@ -3,6 +3,7 @@
 只有查询、新增、更新，没有删除（取消日程只加标记）。改为已结案或填结案日期必须加 --confirmed（由本人在卡片上确认后才可加）。
 每次写入同时记一条案件日志，操作人写「账号名（天枢中台）」，网站上看得出是自动写的。
 账号在 凭据目录/credentials.json（凭据目录由配置 台账.凭据目录 指定，默认 ~/.tianshu-ledger），令牌缓存在同目录 token.json。
+配置「台账.后端」为「本机」时不连网站，台账存在 凭据目录/本机台账.db（ledger_local.py），用法完全相同。
 
 用法：
   python ledger.py find <关键词或案号>                      按案号、案名、当事人、法院找案件
@@ -18,6 +19,8 @@
   python ledger.py tasks [--all]                             未完成任务（JSON）
   python ledger.py add-task <json 文件>                      新建任务；有相近的未完成任务则跳过。
                                                            JSON 带 case_key（案子简称）的，挂到该案总任务下作为分支
+                                                           说明有「活动：」行且该活动已有待办或日程的，须带 review 字段说明不重复，否则拒建
+                                                           标题与前一天至三天后某条日程相近的，同样须带 review，否则拒建
   python ledger.py edit-task <id> <json 文件>                改写待办（判断有误时用），JSON 须带 note 说明依据
   python ledger.py done-task <id>[#分支序号] [说明]          把任务（或总任务的某个分支）标为已完成
   python ledger.py group-task <id> <案子简称>                把一条单独的待办并到案件总任务下
@@ -37,12 +40,21 @@ import cfg
 if sys.stdout:  # 面板用 pythonw 加载本模块时没有标准输出
     sys.stdout.reconfigure(encoding='utf-8')
 HOME = cfg.path('台账.凭据目录', '~/.tianshu-ledger') or Path.home() / '.tianshu-ledger'
+# 没有案件管理系统的，台账存本机 SQLite 文件（ledger_local.py），其余用法不变
+LOCAL = cfg.get('台账.后端', '接口') == '本机'
+LOCAL_DB = cfg.path('台账.本机文件') or HOME / '本机台账.db'
 _CRED_FILE = HOME / 'credentials.json'
-if not _CRED_FILE.exists():
-    raise SystemExit(f'缺少案件管理后端凭据 {_CRED_FILE}：请新建该文件，写入 JSON 三个字段 '
-                     '{"base": "后端地址，如 https://...", "username": "账号", "password": "密码"}')
-CRED = json.loads(_CRED_FILE.read_text(encoding='utf-8'))
-BASE = CRED['base'].rstrip('/')
+if LOCAL:
+    import ledger_local
+    CRED = {'username': cfg.ME or '本人'}
+    BASE = ''
+else:
+    if not _CRED_FILE.exists():
+        raise SystemExit(f'缺少案件管理后端凭据 {_CRED_FILE}：请新建该文件，写入 JSON 三个字段 '
+                         '{"base": "后端地址，如 https://...", "username": "账号", "password": "密码"}；'
+                         '没有案件管理系统的，在 config.json 的「台账」里写 "后端": "本机"，台账存在本机')
+    CRED = json.loads(_CRED_FILE.read_text(encoding='utf-8'))
+    BASE = CRED['base'].rstrip('/')
 BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
 TODAY = dt.datetime.now(BJ).date()
 OPERATOR = CRED['username'] + cfg.get('台账.操作人后缀', '（天枢中台）')
@@ -78,6 +90,11 @@ def token(fresh=False):
 
 
 def call(method, path, body=None, retry=True):
+    if LOCAL:
+        try:
+            return ledger_local.call(LOCAL_DB, method, path, body, BJ)
+        except ledger_local.NotFound as e:
+            die(f'台账 {method} {path} 失败 404：{e}')
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode('utf-8')
     req = urllib.request.Request(BASE + path, data=data, method=method,
                                  headers={'Authorization': f'Bearer {token()}', 'Content-Type': 'application/json'})
@@ -99,7 +116,10 @@ def call(method, path, body=None, retry=True):
             if method == 'GET' and attempt < 2:
                 time.sleep(1 + attempt * 2)
                 continue
-            die(f'台账 {method} {path} 连不上：{e}')
+            if method == 'GET':
+                die(f'台账 {method} {path} 连不上：{e}')
+            die(f'台账 {method} {path} 结果不明：连接中断（{e}），可能已经写入。'
+                f'先用 show、find 或 agenda 核对，确认没写进去再重跑；回执照实写“结果不明”，不要写成失败或成功')
 
 
 def get_all(table):
@@ -187,6 +207,9 @@ def cmd_mediate(args):
 def cmd_agenda(args):
     days = int(args[args.index('--days') + 1]) if '--days' in args else 30
     end = TODAY + dt.timedelta(days=days)
+    # 面板月历要看本月已过的日子：--from 指定起始日，--done 连【已完成】的日程一起给
+    start = dt.date.fromisoformat(args[args.index('--from') + 1]) if '--from' in args else None
+    with_done = '--done' in args
     items = []
     cases = get_all('cases')
     # 调解中的案件，开庭标题带标记，晨报、面板、作战包派单都据此区分
@@ -196,7 +219,7 @@ def cmd_agenda(args):
             continue
         for key, label in (('trial_date', '开庭'), ('evidence_deadline', '举证期限'), ('appeal_deadline', '上诉期限')):
             v = c.get(key) or ''
-            if DATE.match(v[:10]) and TODAY - dt.timedelta(days=3) <= dt.date.fromisoformat(v[:10]) <= end:
+            if DATE.match(v[:10]) and (start or TODAY - dt.timedelta(days=3)) <= dt.date.fromisoformat(v[:10]) <= end:
                 mark = MEDIATING_MARK if key == 'trial_date' and c['id'] in mediating else ''
                 items.append((v[:10], c.get('trial_time') if key == 'trial_date' else '', label, c['case_name'] + mark,
                               c.get('court_case_no') or '', c['id'], 'case', c['id'], key))
@@ -204,9 +227,9 @@ def cmd_agenda(args):
         v = s.get('schedule_date') or ''
         # 本人在面板取消或办完的日程，标题带【已取消】【已完成】，不再出现在晨报、面板和作战包派单里
         # （庭后派单只跳过【已取消】：标完成的庭照样要问结果）
-        if (s.get('title') or '').startswith(('【已取消】', '【已完成】')):
+        if (s.get('title') or '').startswith(('【已取消】',) if with_done else ('【已取消】', '【已完成】')):
             continue
-        if DATE.match(v[:10]) and TODAY <= dt.date.fromisoformat(v[:10]) <= end:
+        if DATE.match(v[:10]) and (start or TODAY) <= dt.date.fromisoformat(v[:10]) <= end:
             mark = MEDIATING_MARK if s.get('schedule_type') == '开庭' and s.get('case_id') in mediating else ''
             items.append((v[:10], s.get('schedule_time') or '', s.get('schedule_type') or '日程', s['title'] + mark,
                           s.get('location') or '', s.get('case_id') or '', 'schedule', s['id'], '',
@@ -235,13 +258,30 @@ def cmd_update(args):
     case = call('GET', f'/api/tables/cases/{cid}')
     case = case.get('data', case) if isinstance(case, dict) else case
     before = {k: case.get(k) for k in patch}
-    if all((before[k] or '') == v for k, v in patch.items()):
+    if all(same(before[k], v) for k, v in patch.items()):
         print('无变化，未写入')
         return
     call('PATCH', f'/api/tables/cases/{cid}', patch)
-    changes = '；'.join(f"{k}：{before[k] or '空'} → {v or '空'}" for k, v in patch.items() if (before[k] or '') != v)
+    changes = '；'.join(f"{k}：{before[k] or '空'} → {v or '空'}" for k, v in patch.items() if not same(before[k], v))
     log(case, f'天枢中台更新：{changes}')
-    print('已更新', changes)
+    after = call('GET', f'/api/tables/cases/{cid}')
+    after = after.get('data', after) if isinstance(after, dict) else after
+    wrong = '；'.join(f"{k}：要写 {v or '空'}，网站现为 {after.get(k) or '空'}"
+                     for k, v in patch.items() if not same(after.get(k), v))
+    if wrong:
+        die(f'已提交但回读不一致，以网站现值为准，回执写明未写成：{wrong}')
+    print('已更新并回读核对', changes)
+
+
+def same(stored, want):
+    """网站把金额存成 '7000000.00'，按数值比；其余按字符串比。"""
+    s = '' if stored is None else str(stored)
+    if s == want:
+        return True
+    try:
+        return float(s) == float(want)
+    except ValueError:
+        return False
 
 
 def cmd_add_case(args):
@@ -324,6 +364,28 @@ def get_schedule(sid):
     return s.get('data', s) if isinstance(s, dict) else s
 
 
+def resync_trial(case_id):
+    """案件卡开庭日那天该案的开庭日程全已取消的，改到下一场未取消的将来开庭，没有就清空；返回改动或 None。
+    起因：某案原定那场已取消、新传票的开庭已入日程，案件卡仍停在原日期。"""
+    case = call('GET', f'/api/tables/cases/{case_id}')
+    case = case.get('data', case) if isinstance(case, dict) else case
+    d = case.get('trial_date') or ''
+    if not d:
+        return None
+    dead = lambda s: (s.get('title') or '').startswith('【已取消】')
+    mine = [s for s in get_all('schedules') if s.get('case_id') == case_id and s.get('schedule_type') == '开庭']
+    same = [s for s in mine if s.get('schedule_date') == d]
+    if not same or not all(dead(s) for s in same):
+        return None
+    live = sorted(((s['schedule_date'], s.get('schedule_time') or '') for s in mine
+                   if not dead(s) and s['schedule_date'] >= str(TODAY)))
+    patch = {'trial_date': live[0][0], 'trial_time': live[0][1]} if live else {'trial_date': '', 'trial_time': ''}
+    call('PATCH', f'/api/tables/cases/{case_id}', patch)
+    log(case, f"天枢中台：{d} {case.get('trial_time') or ''} 那场开庭已取消，案件开庭改为 "
+              f"{patch['trial_date'] or '空'} {patch['trial_time']}")
+    return patch
+
+
 def cmd_cancel_schedule(args):
     """与面板「取消这条」同一做法：标题前加【已取消】，不删记录，说明末尾记取消依据。"""
     if len(args) < 2:
@@ -337,6 +399,8 @@ def cmd_cancel_schedule(args):
         'title': '【已取消】' + s['title'],
         'description': (s.get('description') or '') + f'\n[天枢中台 {TODAY}] 取消：{note}'})
     print('已取消日程', s['schedule_date'], s['title'])
+    if s.get('case_id') and (p := resync_trial(s['case_id'])):
+        print('案件开庭改为', p['trial_date'] or '空', p['trial_time'])
 
 
 def cmd_edit_schedule(args):
@@ -345,7 +409,7 @@ def cmd_edit_schedule(args):
         die('用法：edit-schedule <日程id> <json 文件>')
     data = json.loads(Path(args[1]).read_text(encoding='utf-8'))
     note = (data.pop('note', '') or '').strip()
-    bad = set(data) - {'title', 'schedule_date', 'schedule_time', 'end_time', 'location', 'description'}
+    bad = set(data) - {'title', 'schedule_date', 'schedule_time', 'end_time', 'location', 'description', 'case_id'}
     if bad:
         die(f'不允许改的字段：{bad}')
     if not note:
@@ -409,11 +473,11 @@ def same_key(a, b):
     return a == b or (ga and gb and len(ga & gb) >= max(2, 0.6 * min(len(ga), len(gb))))
 
 
-def save_group(t, head, subs, tail):
+def save_group(t, head, subs, tail, extra=None):
     """按分支重算总任务的标题、截止日、优先级、状态后写回。"""
     key = group_key(t)
     left = [s for s in subs if not s['done']]
-    patch = {'description': render_group(head, subs, tail), 'title': f'【{key}】全部办完'}
+    patch = {**(extra or {}), 'description': render_group(head, subs, tail), 'title': f'【{key}】全部办完'}
     if left:
         left.sort(key=lambda s: s['due_date'] or '9999')
         patch['due_date'] = left[0]['due_date'] or t.get('due_date') or ''
@@ -449,7 +513,9 @@ def add_sub(data, key):
             print('该案已有相近的未办分支，未重复挂入：', parent['id'], s['title'])
             return
     subs.append(sub)
-    save_group(parent, head, subs, tail)
+    # 总任务按第一个分支建，第一个分支没对上案件的，后来分支带了案件名要补回总任务，面板靠它换标准名称和案号
+    fill = {k: data[k] for k in ('case_id', 'case_name', 'client_name') if data.get(k) and not parent.get(k)}
+    save_group(parent, head, subs, tail, fill)
     print(f"已挂到【{group_key(parent)}】下（任务 {parent['id']}，第 {len(subs)} 项）：{sub['title']}")
 
 
@@ -512,9 +578,54 @@ def cmd_tasks(args):
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 
+ACT = re.compile(r'^活动：(.+)$', re.M)
+
+
+def same_activity(desc):
+    """说明里 `活动：` 行相同的未办待办和未过、未取消的日程。"""
+    m = ACT.search(desc or '')
+    if not m:
+        return []
+    act, out = m[1].strip(), []
+    for t in get_all('tasks'):
+        if t.get('status') in OPEN and (ACT.search(t.get('description') or '') or [0, ''])[1].strip() == act:
+            out.append(f"待办 {t['id']} {t.get('due_date') or '无截止'} {t['title']}")
+    for s in get_all('schedules'):
+        if (s.get('schedule_date') or '') >= str(TODAY) and not (s.get('title') or '').startswith('【已取消】') \
+                and (ACT.search(s.get('description') or '') or [0, ''])[1].strip() == act:
+            out.append(f"日程 {s['id']} {s['schedule_date']} {s['title']}")
+    return out
+
+
+def near_schedules(title):
+    """前一天至三天后、标题与新待办相近的日程（不靠 `活动：` 行）。"""
+    g, out = grams(title), []
+    lo, hi = str(TODAY - dt.timedelta(days=1)), str(TODAY + dt.timedelta(days=3))
+    for s in get_all('schedules'):
+        d = s.get('schedule_date') or ''
+        if lo <= d <= hi and not (s.get('title') or '').startswith('【已取消】') \
+                and len(g & grams(s.get('title'))) >= max(3, len(g) // 2):
+            out.append(f"日程 {s['id']} {d} {s['title']}")
+    return out
+
+
 def cmd_add_task(args):
     data = json.loads(Path(args[0]).read_text(encoding='utf-8'))
     key = (data.pop('case_key', '') or '').strip()
+    review = (data.pop('review', '') or '').strip()
+    # 同一活动下先审核再建：会务的订餐、订车待办与该活动的日程重复
+    if not key:
+        peers = same_activity(data.get('description'))
+        if peers and not review:
+            die('同一活动下已有：\n  ' + '\n  '.join(peers) + '\n订餐、订车、订房、统计人数、安排行程等写进对应日程的「会前准备：」（edit-schedule），'
+                '不另建待办。确是要单独产出东西的（课件、发言稿、海报、名单），JSON 加 review 写明产出什么、与上列哪条都不重复。')
+        # 会面日程与「按会上意见修改」待办标题相近、没写活动行时上面拦不住
+        near = [] if review else near_schedules(data.get('title'))
+        if near:
+            die('近几天已有相近的日程：\n  ' + '\n  '.join(near) + '\n会上当面处理的事、为会面发来的文件，写进该日程的「会前准备：」（edit-schedule），'
+                '不另建待办。确是会后要单独产出东西的，JSON 加 review 写明产出什么、与该日程不重复的理由。')
+        if review:
+            data['description'] = (data.get('description') or '') + f'\n审核：{review}'
     bad = set(data) - TASK_FIELDS
     if bad:
         die(f'不认识的字段：{bad}')

@@ -25,6 +25,7 @@ __pycache__/
 *.pyc
 
 # 其他
+/发布包/
 .playwright-mcp/
 ~$*
 
@@ -34,6 +35,7 @@ __pycache__/
 !.env.example
 credentials.json
 token.json
+*.db
 *.pem
 *.key
 *.log

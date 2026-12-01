@@ -28,9 +28,9 @@ OUT_DIR = Path(__file__).resolve().parent.parent / '晨报'
 HORIZON = 30
 
 
-def agenda():
+def agenda(days=HORIZON, extra=()):
     """从案件台账取开庭、期限与日程。同一场开庭常在案件和日程里各登一次，同日同时的开庭只留一条。"""
-    run = subprocess.run([sys.executable, str(JWXT), 'agenda', '--days', str(HORIZON)], capture_output=True,
+    run = subprocess.run([sys.executable, str(JWXT), 'agenda', '--days', str(days), *extra], capture_output=True,
                          text=True, encoding='utf-8', errors='replace', timeout=120)
     if run.returncode != 0:
         return None, f'案件台账读取失败：{run.stderr.strip()[-200:]}'

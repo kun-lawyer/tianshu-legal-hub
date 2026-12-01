@@ -195,15 +195,25 @@ def save_config(c):
 
 # 2 案件台账
 def step_backend(c):
-    step('2/9 案件台账后端（台账接口）')
-    cred_dir = expand(c.get('台账', {}).get('凭据目录') or '~/.tianshu-ledger')
+    step('2/9 案件台账')
+    led = c.setdefault('台账', {})
+    cred_dir = expand(led.get('凭据目录') or '~/.tianshu-ledger')
     cred = cred_dir / 'credentials.json'
-    if cred.exists() and not yes('backend_overwrite', f'已有 {cred}，重新填写？', False):
+    # 1.2 以前装的没有「后端」一项，有凭据就是接口
+    if led.get('后端', '接口') == '接口' and cred.exists() \
+            and not yes('backend_overwrite', f'已有案件管理系统凭据 {cred}，重新选择？', False):
+        led['后端'] = '接口'
         return True
-    base = ask('backend_base', '台账后端地址，如 https://...（没有留空跳过，台账相关功能不可用）')
+
+    def use_local():
+        led['后端'] = '本机'
+        print(f'   用本机台账：存在 {cred_dir / "本机台账.db"}，不需要网站。已有案件文件夹可在最后一步导入。')
+        return True
+    if not yes('backend_http', '有自己的案件管理系统接口要连吗？（没有选 n，用本机台账）', False):
+        return use_local()
+    base = ask('backend_base', '台账后端地址，如 https://...（留空改用本机台账）')
     if not base:
-        print('   跳过。以后可手工建 ' + str(cred) + '，字段 base、username、password。')
-        return False
+        return use_local()
     user = ask('backend_user', '台账账号')
     pwd = secret('backend_password', '台账密码（输入时不显示）')
     try:
@@ -216,7 +226,8 @@ def step_backend(c):
         ok = False
         print(f'   登录测试失败：{e}')
     if not ok and not yes('backend_keep', '登录没通过，仍然保存这组凭据？', False):
-        return False
+        return use_local()
+    led['后端'] = '接口'
     cred_dir.mkdir(parents=True, exist_ok=True)
     cred.write_text(json.dumps({'base': base, 'username': user, 'password': pwd}, ensure_ascii=False), encoding='utf-8')
     print(f'   {"登录成功，" if ok else ""}凭据已存 {cred}（只在本机）')
@@ -440,6 +451,21 @@ def wda_apps():
     return [Path('/Applications/WeChatDataAnalysis.app'), HOME / 'Applications' / 'WeChatDataAnalysis.app']
 
 
+def apple_silicon():
+    # Rosetta 下运行的 Intel 版 Python 也报 x86_64，问 sysctl 才准
+    if platform.machine() == 'arm64':
+        return True
+    r = subprocess.run(['sysctl', '-n', 'hw.optional.arm64'], capture_output=True, text=True)
+    return r.stdout.strip() == '1'
+
+
+def mac_major():
+    try:
+        return int(platform.mac_ver()[0].split('.')[0])
+    except ValueError:
+        return 0
+
+
 def wda_keys_candidates():
     return [expand('%APPDATA%/wechat-data-analysis-desktop/output/account_keys.json')] if IS_WIN else \
         [HOME / 'Library' / 'Application Support' / d / 'output' / 'account_keys.json'
@@ -464,12 +490,12 @@ def wda_download():
         name = next((n for n in assets if n.endswith('-Setup.exe')), '')
         sums = 'SHA256SUMS.txt'
     else:
-        arch = 'arm64' if platform.machine() == 'arm64' else 'x64'
+        arch = 'arm64' if apple_silicon() else 'x64'
         name = next((n for n in assets if n.endswith(f'-mac-{arch}.dmg')), '')
         sums = 'SHA256SUMS-macos.txt'
     if not name:
         print(f'   {rel.get("tag_name", "最新版")} 没有适合本机的安装包'
-              + ('（目前只发布了 Apple 芯片版，Intel 芯片的 Mac 用不了）' if IS_MAC else '') + '。')
+              + ('（目前只发布了 Apple 芯片、macOS 15 以上的版本，Intel 芯片的 Mac 用不了）' if IS_MAC else '') + '。')
         return None
     dest = Path(tempfile.gettempdir()) / name
     print(f'   下载 {rel.get("tag_name", "")} {name}（约 {round(dict((a["name"], a["size"]) for a in rel["assets"])[name] / 2**20)} MB）……')
@@ -519,6 +545,9 @@ def step_wechat(c):
     app = next((p for p in wda_apps() if p.exists()), None)
     if app:
         print(f'   已安装：{app}')
+    elif IS_MAC and 0 < mac_major() < 15:
+        print(f'   本机是 macOS {platform.mac_ver()[0]}，WeChatDataAnalysis 要求 macOS 15 以上，装了也打不开。'
+              '\n   先在「系统设置 → 通用 → 软件更新」升级系统，再重跑本向导。')
     elif yes('wda_install', '没装 WeChatDataAnalysis，现在从 GitHub 下载最新版安装包？（约 400 MB）'):
         pkg = wda_download()
         if pkg and IS_WIN:
@@ -714,8 +743,9 @@ def step_rules(c, agent, oid):
         if key not in used:
             continue
         a['worker'] = worker
-        if key == 'assistant' and agent['kind'] == 'command':
-            a = {'name': 'Agent 助理', 'worker': worker, 'use': 'command', 'command': agent['command'],
+        if key in ('assistant', 'assistant-full') and agent['kind'] == 'command':
+            # 自选的命令行 Agent 权限由它自己的命令参数决定，access 不起作用
+            a = {'name': a['name'], 'worker': worker, 'use': 'command', 'command': list(agent['command']),
                  'timeout': a.get('timeout', 120)}
         if a.get('command') and a['command'][0] == 'python':
             a['command'][0] = PY.as_posix()
@@ -814,6 +844,10 @@ def step_selftest(has_backend):
                            cwd=REPO)
         first = (r.stdout.strip() or r.stderr.strip()).splitlines()[:1]
         print(f'   {label}：{"通过" if r.returncode == 0 else "失败"}  {first[0][:120] if first else ""}')
+    if has_backend and yes('import_dirs', '现在扫描已有的案件文件夹，生成导入预览表？（只读文件夹，不写台账）', True):
+        subprocess.run([str(PY), str(REPO / '脚本' / '导入文件夹.py'), '扫描'], cwd=REPO)
+        print('   复核 案件导入预览.xlsx 后运行：' + ('.venv\\Scripts\\python 脚本\\导入文件夹.py 写入' if IS_WIN
+                                                 else '.venv/bin/python 脚本/导入文件夹.py 写入'))
     if AA_PROGRAM.exists():
         print('   规则引擎：' + (aa('rules', 'explain').stdout.strip().splitlines() or ['读不到规则'])[0][:160])
     print('\n装好了。规则引擎装成系统服务的会在登录后自动运行；装时选了不装服务的，运行 agent-autoloop up 启动。'

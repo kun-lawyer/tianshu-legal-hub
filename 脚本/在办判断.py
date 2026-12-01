@@ -9,6 +9,7 @@
 - 文书类型取正文标题，不看文件名；裁判文书日期取「书记员」之前的落款日期。
 """
 import datetime as dt
+import json
 import os
 import re
 import sys
@@ -20,7 +21,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
-sys.stdout.reconfigure(encoding='utf-8')
+if sys.stdout:  # 面板用 pythonw 加载本模块时没有标准输出
+    sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cfg  # noqa: E402
 
@@ -140,7 +142,8 @@ def classify(folder):
         if not re.search(r'判决|裁定|调解|裁决|决定|传票|通知|撤诉|终本|执行|送达|受理|开庭|结案', p.name) and p.suffix.lower() != '.pdf':
             continue
         text = read_text(p, md_of)
-        head = text[:400]
+        # 传票标题常排成「传　　票」
+        head = re.sub(r'[ 　]+', '', text[:600])[:400]
         m = TITLE.search(head)
         if not (m and COURT_HEAD.search(text[:600])):
             continue
@@ -240,6 +243,15 @@ def inventory():
             for sub in sorted(unit.iterdir()):
                 if sub.is_dir() and LIT_DIR.search(sub.name):
                     rows += [row('顾问单位', unit.name, d) for d in sorted(sub.iterdir()) if d.is_dir()]
+    # 导入文件夹.py 登记的卷宗可在任意目录下
+    seen = {r['目录'] for r in rows}
+    try:
+        saved = json.loads((cfg.ROOT / '日志' / '案件卷宗.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        saved = {}
+    for v in dict.fromkeys(saved.values()):
+        if v and v not in seen and Path(v).is_dir():
+            rows.append(row('已登记卷宗', '', Path(v)))
     return rows
 
 

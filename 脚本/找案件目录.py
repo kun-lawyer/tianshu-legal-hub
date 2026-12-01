@@ -1,8 +1,9 @@
-"""按案号、当事人在单次案件、顾问单位两处案件根目录里找案件文件夹。只读。
+"""按案号、当事人在单次案件、顾问单位两处案件根目录，以及 日志/案件卷宗.json 登记的卷宗里找案件文件夹。只读。
 
 用法：python 找案件目录.py <案号或关键词> [更多关键词 ...]
 输出按得分排序的候选目录（最多 8 个）。案号命中目录名或目录内文件名得分最高。
 """
+import json
 import os
 import re
 import sys
@@ -22,9 +23,20 @@ def norm(s):
     return re.sub(r'[\s（）()〔〕\[\]【】号]', '', s)
 
 
+def registered_dirs():
+    """登记在 日志/案件卷宗.json 的卷宗（导入文件夹.py 写入的、面板登记的），可以在任意目录下。"""
+    try:
+        saved = json.loads((cfg.ROOT / '日志' / '案件卷宗.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    return [Path(v) for v in dict.fromkeys(saved.values()) if v and Path(v).is_dir()]
+
+
 def case_dirs():
+    seen = set()
     for d in SINGLE.iterdir() if SINGLE and SINGLE.is_dir() else []:
         if d.is_dir():
+            seen.add(d)
             yield d
     for unit in ADVISOR.iterdir() if ADVISOR and ADVISOR.is_dir() else []:
         if not unit.is_dir() or unit.name.startswith('_'):
@@ -33,7 +45,11 @@ def case_dirs():
             if sub.is_dir() and LIT.search(sub.name):
                 for d in sub.iterdir():
                     if d.is_dir():
+                        seen.add(d)
                         yield d
+    for d in registered_dirs():
+        if d not in seen:
+            yield d
 
 
 def search(words):

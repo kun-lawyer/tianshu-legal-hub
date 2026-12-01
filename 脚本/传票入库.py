@@ -23,7 +23,8 @@ import pymupdf as fitz
 
 import cfg
 
-sys.stdout.reconfigure(encoding='utf-8')
+if sys.stdout:  # 面板用 pythonw 加载本模块时没有标准输出
+    sys.stdout.reconfigure(encoding='utf-8')
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('ledger', HERE / 'ledger.py')
 ldg = importlib.util.module_from_spec(spec)
@@ -163,6 +164,9 @@ def main():
         if case:
             # 日程标题也用案件的标准名称，不用传票文件名里的简称
             sched.update(case_id=case['id'], case_name=case['case_name'], title=case['case_name'])
+            # 案件卡上那场已取消的（改期重发传票），先挪开，新传票才会写进去
+            if not DRY and (p_ := ldg.resync_trial(case['id'])):
+                case.update(p_)
             nxt = case.get('trial_date') or ''
             # 案件只存一个开庭时间：取最近一场将来的开庭
             if not nxt or nxt < TODAY.isoformat() or when.isoformat() <= nxt:

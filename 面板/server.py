@@ -7,6 +7,7 @@ import datetime
 import importlib.util
 import json
 import os
+import re
 import socket
 import sys
 import threading
@@ -43,6 +44,7 @@ ldg = load('ledger', 'ledger.py')
 mat = load('materials', '微信材料收取.py')
 info = load('caseinfo', '案件信息.py')
 finder = load('finddir', '找案件目录.py')
+intake = load('intake', '录入识别.py')
 CONFIG = cfg.hub_config()
 HUB = CONFIG['url'].rstrip('/')
 OWNER = CONFIG['owner']
@@ -63,6 +65,7 @@ def _die(msg):
 # ledger.py 出错时本来打印后退出进程；在面板里改成抛出，原因带回网页
 ldg.die = _die
 mat.ldg.die = _die
+intake.ldg = ldg
 mat.微信库.LIVE = mat.微信库.LIVE.with_name('wx_live_mat_panel')
 
 
@@ -77,15 +80,30 @@ _live = {'agenda': None, 'good': None, 'tasks': None, 'list': [], 'gen': 1, 'don
 _cond = threading.Condition()
 
 
+def _live_item(r):
+    """时间带和案件卡只看今天起的日程（开庭、期限多带 3 天）、不含【已完成】的；月历另外要本月已过的和已完成的。"""
+    def ok(x):
+        if x.get('kind') == 'case':
+            return r['left'] >= -3
+        return r['left'] >= 0 and not (x.get('title') or '').startswith('【已完成】')
+    if r['left'] > 14:
+        return None
+    if not r['refs']:
+        return r if r['left'] >= 0 else None
+    refs = [x for x in r['refs'] if ok(x)]
+    return dict(r, refs=refs) if refs else None
+
+
 def _read_agenda():
-    rows, error = morning.agenda()
+    today = datetime.datetime.now(BJ).date()
+    nxt = (today.replace(day=1) + datetime.timedelta(days=32)).replace(day=1)
+    month_end = (nxt + datetime.timedelta(days=32)).replace(day=1)
+    # 月历是本月和下月两个整月：从本月 1 日取到下月月底（只取今天起 30 天的话，本月已过的和下月下旬都是空的）
+    rows, error = morning.agenda((month_end - today).days - 1, ['--from', today.replace(day=1).isoformat(), '--done'])
     if error:
         good = _live['good']
         # 读失败不清空：接着显示上次读到的，并注明是几点的数据
         return j(dict(good, error=f"台账暂时读不到，显示的是 {good['at']} 的数据（{error[-60:]}）") if good else {'error': error, 'items': []})
-    today = datetime.datetime.now(BJ).date()
-    nxt = (today.replace(day=1) + datetime.timedelta(days=32)).replace(day=1)
-    month_end = (nxt + datetime.timedelta(days=32)).replace(day=1)
     rows = [{'left': r[0], 'date': r[1].isoformat(), 'what': r[2], 'name': r[3],
              'refs': r[4] if len(r) > 4 else []} for r in (rows or [])]
     try:
@@ -95,9 +113,14 @@ def _read_agenda():
                  for c in ldg.get_all('cases') if c.get('status') != '已结案']
     except Exception:  # noqa: BLE001
         cases = (_live['good'] or {}).get('cases', [])
+    # 案件和卷宗目录的对照：待办案件名对不上台账时，面板按同一卷宗目录认案
+    try:
+        folders = json.loads((ROOT / '日志' / '案件卷宗.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        folders = {}
     body = {'error': None, 'at': datetime.datetime.now(BJ).strftime('%H:%M'),
-            'items': [r for r in rows if r['left'] <= 14],
-            'cal': [r for r in rows if r['date'] < month_end.isoformat()], 'cases': cases}
+            'items': [x for x in map(_live_item, rows) if x],
+            'cal': rows, 'cases': cases, 'folders': folders}
     _live['good'] = body
     return j(body)
 
@@ -211,14 +234,14 @@ def hub(method, path, body=None, key=None):
 
 
 def state_json():
-    """中台状态，另带本人称呼和星钟用的本地经度（网页不写死）。"""
+    """中台状态，另带本人称呼、星钟用的本地经度、天枢令是否启用（网页不写死）。"""
     code, body = hub('GET', '/v1/state')
     try:
         s = json.loads(body)
     except ValueError:
         return code, body
     if isinstance(s, dict):
-        s.update(me=cfg.ME, lon=cfg.get('面板.经度', 120))
+        s.update(me=cfg.ME, lon=cfg.get('面板.经度', 120), cmd=cfg.enabled('天枢令'))
         body = j(s)
     return code, body
 
@@ -278,6 +301,10 @@ def schedule_update(sid, b):
         raise Fail('日期须为 YYYY-MM-DD')
     if patch:
         ldg.call('PATCH', f'/api/tables/schedules/{sid}', patch)
+    if patch.get('title', '').startswith('【已取消】'):
+        cid = ldg.get_schedule(sid).get('case_id')
+        if cid:
+            ldg.resync_trial(cid)
     return {'ok': True}
 
 
@@ -324,6 +351,265 @@ def mark_set(b):
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
     os.replace(tmp, MARKS)
     return {'ok': True}
+
+
+# ===== 面板编号：案件、非诉、行政三栏各自编号，天枢令里写「案3」即指该项 =====
+NUMS = ROOT / '日志' / '面板编号.json'
+NUM_CATS = ('案', '非', '行')
+_num_lock = threading.Lock()
+
+
+def nums():
+    data = json.loads(NUMS.read_text(encoding='utf-8')) if NUMS.exists() else {}
+    for c in NUM_CATS:
+        data.setdefault(c, {'next': 1, 'items': {}})
+    return data
+
+
+def num_follow(data, cat, key):
+    """顺着「已并入」找到现在的那一项，返回 (栏, 键)。"""
+    for _ in range(10):
+        to = data.get(cat, {}).get('items', {}).get(key, {}).get('to')
+        if not to:
+            break
+        cat, key = to
+    return cat, key
+
+
+def nums_set(b):
+    """案件、非诉、行政三栏各自编号：新出现的项按传入顺序接着最大号编，号码不回收；已有的只更新标题。
+    本人在天枢令里写「案3」「非5」「行2」，按这份文件找回是哪一项。
+    传来的是这一栏当前的全部项，每项带 members（卡里挂的待办、日程键）。已编号的项不在了（gone），
+    而它挂过的待办或日程现在挂在另一项上的，记作并入那一项（to），天枢令里写旧号照样指得到。"""
+    cat, items = b.get('cat'), b.get('items') or []
+    if cat not in NUM_CATS:
+        raise Fail('参数不对')
+    with _num_lock:
+        data = nums()
+        box, changed = data[cat], False
+        today = datetime.date.today().isoformat()
+        live = set()
+        incoming = {(it.get('key') or '').strip() for it in items}
+        taken = {v['no'] for k, v in box['items'].items() if k in incoming}
+        for it in items:
+            key, title = (it.get('key') or '').strip(), (it.get('title') or '').strip()
+            if not key:
+                continue
+            live.add(key)
+            members = sorted(set(it.get('members') or []))
+            old = box['items'].get(key)
+            if old is None:
+                # 同一活动的待办日程并成一行：新的组沿用组内最小的旧号，旧号随后记作并入
+                mem = set(members)
+                reuse = sorted(v['no'] for k, v in box['items'].items() if k not in incoming and v['no'] not in taken
+                               and (k in mem or mem & set(v.get('members') or [])))
+                no = reuse[0] if reuse else box['next']
+                if not reuse:
+                    box['next'] += 1
+                taken.add(no)
+                old = box['items'][key] = {'no': no, 'title': title, 'since': today}
+                changed = True
+            elif title and old.get('title') != title:
+                old['title'] = title
+                changed = True
+            # 手动关闭的项，关闭时挂着的待办日程还在或办掉都不算；挂上新的才重新打开
+            if old.get('closed') and not set(members) <= set(old.get('members') or []):
+                old.pop('closed')
+                changed = True
+            if members != (old.get('members') or []):
+                if members:
+                    old['members'] = members
+                else:
+                    old.pop('members', None)
+                changed = True
+            for f in ('gone', 'to'):
+                if old.pop(f, None) is not None:
+                    changed = True
+        for key, old in box['items'].items():
+            if key not in live and not old.get('gone'):
+                old['gone'] = today
+                changed = True
+        # 一个号只给一项在显示的：散开后重新出现的旧项撞了号，挂得少的另编新号
+        holder = {}
+        for key in sorted(live, key=lambda k: -len(box['items'][k].get('members') or [])):
+            v = box['items'][key]
+            if v['no'] in holder:
+                v['no'] = box['next']
+                box['next'] += 1
+                changed = True
+            holder[v['no']] = key
+        # 本栏是刚报上来的现况，同一待办日程两边都有时以本栏为准（别栏可能还没报）
+        order = [c for c in NUM_CATS if c != cat] + [cat]
+        owner = {m: (c, k) for c in order for k, v in data[c]['items'].items()
+                 if not v.get('gone') and not v.get('to') for m in v.get('members') or []}
+        for c in NUM_CATS:
+            for k, v in data[c]['items'].items():
+                if v.get('gone') and not v.get('to'):
+                    hit = next((owner[m] for m in v.get('members') or [] if m in owner and owner[m] != (c, k)), None)
+                    if hit:
+                        v['to'] = list(hit)
+                        changed = True
+        if changed:
+            NUMS.parent.mkdir(parents=True, exist_ok=True)
+            tmp = NUMS.with_suffix('.tmp')
+            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
+            os.replace(tmp, NUMS)
+    return data
+
+
+def num_close(b):
+    """面板上每一项都可由本人手动关闭：只撤下面板，不改台账。
+    案件没有待办、日程也一直留着，关了才下；关闭时的 members 留作对照，挂上新的待办日程才重新打开。"""
+    cat, key = b.get('cat') or '案', (b.get('key') or '').strip()
+    if cat not in NUM_CATS:
+        raise Fail('参数不对')
+    members = b.get('members')
+    with _num_lock:
+        data = nums()
+        item = data[cat]['items'].get(key)
+        if not item:
+            raise Fail('编号表里没有这一项，等面板编完号再关')
+        item['closed'] = datetime.date.today().isoformat()
+        if members:
+            item['members'] = sorted(set(item.get('members') or []) | set(members))
+        tmp = NUMS.with_suffix('.tmp')
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
+        os.replace(tmp, NUMS)
+    return data
+
+
+# ===== 天枢令：本人在面板下的命令，交「天枢令」规则执行（config.json 的 天枢令.启用 打开才有） =====
+CMD_DIR = ROOT / '日志' / '天枢令'
+CMD_LOG = CMD_DIR / '历史.json'
+CMD_CLOSED = CMD_DIR / '已关闭.json'
+
+
+def _cmd_history():
+    try:
+        return json.loads(CMD_LOG.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+
+
+def _cmd_closed():
+    try:
+        return set(json.loads(CMD_CLOSED.read_text(encoding='utf-8')))
+    except (OSError, ValueError):
+        return set()
+
+
+def command_close(b):
+    """天枢令下方的命令连同追问，本人可手动关闭：只从面板撤下，历史和答复文件都不动。"""
+    subject = (b.get('subject') or '').strip()
+    if not subject:
+        raise Fail('缺命令')
+    closed = _cmd_closed() | {subject}
+    CMD_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = CMD_CLOSED.with_suffix('.tmp')
+    tmp.write_text(json.dumps(sorted(closed), ensure_ascii=False, indent=1), encoding='utf-8')
+    os.replace(tmp, CMD_CLOSED)
+    return {'ok': True}
+
+
+CMD_STATE = {'queued': '排队中', 'claimed': '办理中', 'retrying': '办理中', 'unknown': '办理中',
+             'done': '已办完', 'nothing': '已办完', 'failed': '失败', 'cancelled': '被停止'}
+
+
+def commands_json(n=8):
+    """面板「天枢令」下方最近几条命令（连同追问，按最后一问排）：有答复文件的给全文，没有的按中台运行记录报办到哪了。"""
+    if not cfg.enabled('天枢令'):
+        return {'items': []}
+    # 中台状态里的事件不带 id，只能按 subject（同一条线）对：取下令之后最早开始的那一轮
+    runs = {}
+    code, body = hub('GET', '/v1/state')
+    if code == 200:
+        for r in json.loads(body).get('runs', []):
+            at = datetime.datetime.fromisoformat(r['createdAt'].replace('Z', '+00:00')).timestamp() * 1000
+            for e in r.get('events') or []:
+                runs.setdefault(e.get('subject'), []).append((at, r))
+
+    def view(h):
+        f = CMD_DIR / f"{h['subject']}.md"
+        ts = int(h['subject'].split('-')[-1])
+        cand = sorted((x for x in runs.get(h.get('root') or h['subject'], []) if x[0] >= ts - 5000), key=lambda x: x[0])
+        r = cand[0][1] if cand else {}
+        answer = f.read_text(encoding='utf-8') if f.exists() else ''
+        # 中台运行记录只留最近若干轮：查不到运行、下令已超过 10 分钟又没有答复的，记为没有答复
+        fresh = time.time() - ts / 1000 < 600
+        state = '已答复' if answer else CMD_STATE.get(r.get('state'), '办理中' if fresh else '没有答复')
+        return dict(h, state=state, answer=answer, path=str(f) if answer else '',
+                    summary=r.get('summary') or '', error=(r.get('error') or '')[-200:])
+
+    threads = {}
+    for h in _cmd_history():
+        threads.setdefault(h.get('root') or h['subject'], []).append(h)
+    latest = sorted(threads.values(), key=lambda t: t[-1]['subject'].split('-')[-1], reverse=True)[:n]
+    # 先取最近 n 条再去掉关闭的，关掉的不由更早的命令补位
+    closed = _cmd_closed()
+    latest = [t for t in latest if t[0]['subject'] not in closed]
+    items = []
+    for t in latest:
+        head = view(t[0])
+        head['follow'] = [view(h) for h in t[1:]]
+        items.append(head)
+    return {'items': items}
+
+
+def command(b):
+    """天枢令：本人在面板下的命令，交「天枢令」规则执行；答复由 Agent 写到 日志/天枢令/<subject>.md。"""
+    if not cfg.enabled('天枢令'):
+        raise Fail('天枢令未启用（config.json 的 天枢令.启用）')
+    text = (b.get('text') or '').strip()
+    if not text:
+        raise Fail('命令不能为空')
+    if len(text) > 4000:
+        raise Fail(f'命令最长 4000 字（现在 {len(text)} 字），长材料请存成文件，命令里写路径')
+    cid = f'command-{int(time.time() * 1000)}'
+    hist = _cmd_history()
+    root, detail = cid, text
+    parent = (b.get('parent') or '').strip()
+    if parent:
+        # 追问：事件 subject 用原命令的，同一条线，引擎按 resume 接着上一轮的会话办；前几轮的问与答复文件也列上，会话没接上时可自己读
+        p = next((h for h in hist if h['subject'] == parent), None)
+        if not p:
+            raise Fail('找不到要追问的那条命令')
+        root = p.get('root') or p['subject']
+        rounds = [h for h in hist if (h.get('root') or h['subject']) == root]
+        lines = [f"{h['at']} 问：{h['text'][:150]}\n  答复：日志/天枢令/{h['subject']}.md" for h in rounds]
+        detail = '[追问] 接着下面这条线追问，只答这一问：\n' + '\n'.join(lines) + f'\n\n本次追问：{text}'
+    detail += f'\n\n[答复文件] 日志/天枢令/{cid}.md'
+    # 命令里写了面板编号（案3、非5、行2）的，附上对照，免得 Agent 再去查
+    data, seen, refs = nums(), set(), []
+    for cat, no in re.findall(r'([案非行])\s*(\d{1,4})(?!\d)', text):
+        same = [(k, it) for k, it in data[cat]['items'].items() if it['no'] == int(no)]
+        # 并成活动组的沿用了旧号，同号时取在显示的那一项
+        hit = next((x for x in same if not x[1].get('gone')), same[0] if same else None)
+        if hit and (cat, no) not in seen:
+            seen.add((cat, no))
+            line = f"{cat}{no} = {hit[1].get('title', '')}（键 {hit[0]}）"
+            tc, tk = num_follow(data, cat, hit[0])
+            if (tc, tk) != (cat, hit[0]):
+                to = data[tc]['items'].get(tk, {})
+                line += f"，已并入 {tc}{to.get('no', '')} = {to.get('title', '')}（键 {tk}），按并入后的这一项办"
+            refs.append(line)
+    if refs:
+        detail += '\n\n[面板编号对照，命令里这些字样确是编号时适用]\n' + '\n'.join(refs)
+    if len(detail) > 4000:
+        raise Fail(f'命令连同附带信息超过 4000 字（{len(detail)} 字），请删短或另起一条命令')
+    event = {'id': cid, 'type': 'command.task', 'subject': root,
+             'summary': text.splitlines()[0][:200], 'detail': detail}
+    code, body = hub('POST', '/v1/events', event, key=CONFIG['source']['key'])
+    if code != 200:
+        raise Fail(body.decode('utf-8', 'replace')[:200])
+    CMD_DIR.mkdir(parents=True, exist_ok=True)
+    entry = {'subject': cid, 'text': text, 'at': datetime.datetime.now(BJ).strftime('%m-%d %H:%M')}
+    if root != cid:
+        entry['root'] = root
+    hist.append(entry)
+    tmp = CMD_LOG.with_suffix('.tmp')
+    tmp.write_text(json.dumps(hist[-200:], ensure_ascii=False, indent=1), encoding='utf-8')
+    os.replace(tmp, CMD_LOG)
+    return {'ok': True, 'subject': cid, 'root': root}
 
 
 _info_cache = {}
@@ -478,6 +764,40 @@ def draft(b):
     return {'ok': True}
 
 
+# ===== 录入：一句话或一份文件识别成日程、待办、案件，本人确认后写 =====
+UPLOADS = ROOT / '日志' / '录入上传'
+
+
+def intake_parse(kind, b):
+    try:
+        if kind == 'text':
+            r = intake.parse_text(b.get('text') or '')
+        else:
+            import base64
+            name = re.sub(r'[\\/:*?"<>|\r\n]', '_', Path(b.get('name') or '文件').name)[:120]
+            raw = base64.b64decode((b.get('data') or '').split(',', 1)[-1])
+            if not raw:
+                raise Fail('文件是空的')
+            UPLOADS.mkdir(parents=True, exist_ok=True)
+            p = UPLOADS / f"{datetime.datetime.now(BJ).strftime('%Y%m%d-%H%M%S')}-{name}"
+            p.write_bytes(raw)
+            r = intake.parse_file(p, name)
+    except ValueError as e:
+        raise Fail(str(e))
+    r['cases'] = sorted({c['case_name'] for c in intake.cases_open() if c.get('case_name')})
+    return r
+
+
+def intake_apply(b):
+    # 只归档录入时上传的那份，不接受网页指定任意本机文件
+    if b.get('file') and UPLOADS.resolve() not in Path(b['file']).resolve().parents:
+        raise Fail('文件不是录入时上传的')
+    try:
+        return intake.apply(b)
+    except ValueError as e:
+        raise Fail(str(e))
+
+
 def open_path(b):
     p = Path(b.get('path') or '')
     if not p.exists():
@@ -521,10 +841,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, worklog_json(urllib.parse.parse_qs(url.query).get('day', [''])[0]))
             elif url.path == '/api/agenda':
                 self.send(200, live('agenda', 'wait=1' in url.query))
+            elif url.path == '/api/commands':
+                self.send(200, j(commands_json()))
             elif url.path == '/api/names':
                 self.send(200, j(info.read_json(info.NAMES)))
             elif url.path == '/api/marks':
                 self.send(200, j(marks()))
+            elif url.path == '/api/nums':
+                self.send(200, j(nums()))
             elif url.path == '/api/inbox':
                 self.send(200, inbox_json())
             elif url.path == '/api/tasks':
@@ -582,6 +906,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, j(inbox_status(p[2], body)))
             elif p == ['api', 'assist']:
                 self.send(200, j(assist(body)))
+            elif p == ['api', 'command']:
+                self.send(200, j(command(body)))
+            elif p == ['api', 'commands', 'close']:
+                self.send(200, j(command_close(body)))
             elif p == ['api', 'caseinfo']:
                 self.send(200, j(caseinfo(body)))
             elif p == ['api', 'check']:
@@ -590,19 +918,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, j(name_set(body)))
             elif p == ['api', 'marks']:
                 self.send(200, j(mark_set(body)))
+            elif p == ['api', 'nums']:
+                self.send(200, j(nums_set(body)))
+            elif p == ['api', 'nums', 'close']:
+                self.send(200, j(num_close(body)))
             elif p == ['api', 'draft']:
                 self.send(200, j(draft(body)))
             elif p == ['api', 'prep']:
                 self.send(200, j(prep(body)))
             elif p == ['api', 'open']:
                 self.send(200, j(open_path(body)))
+            elif len(p) == 3 and p[:2] == ['api', 'intake'] and p[2] in ('text', 'file'):
+                self.send(200, j(intake_parse(p[2], body)))
+            elif p == ['api', 'intake', 'apply']:
+                self.send(200, j(intake_apply(body)))
             elif p == ['api', 'folder']:
                 # 非诉、行政事务的「打开文件夹」：说明里写了卷宗的直接用，否则按客户、联系人、事项词找
                 self.send(200, j(finder.loose(body.get('title') or '', body.get('desc') or '',
                                               body.get('client') or '', body.get('cat') or '非诉')))
             else:
                 self.send(404, b'{"error":"not found"}')
-            if p[1:2] not in (['caseinfo'], ['check'], ['open'], ['folder'], ['marks'], ['names'], ['materials']) or p[-1:] == ['collect']:
+            if p[1:2] not in (['caseinfo'], ['check'], ['open'], ['folder'], ['marks'], ['nums'], ['names'], ['materials'], ['command'], ['commands'], ['intake']) or p[-1:] in (['collect'], ['apply']):
                 kick()
         except Fail as e:
             self.send(400, j({'error': str(e)}))

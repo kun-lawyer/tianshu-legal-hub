@@ -195,15 +195,216 @@
   .modal .checks input { width: auto; margin-top: 3px; }
   .modal .checks small { display: block; color: var(--mute); font-size: 12px; word-break: break-all; }
   .modal .fhtml { font-size: 13px; color: var(--paper-dim); }
+  .modal { max-height: 94vh; overflow-y: auto; }
+  /* 录入：识别依据一览，文件拖进面板时的提示层 */
+  .modal .fhtml .read { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+  .modal .fhtml .read b { font-weight: normal; color: var(--mute); }
+  .modal .fhtml .warn { color: var(--gold); margin-top: 4px; }
+  .modal input[type=file] { padding: 5px; }
+  #dropzone { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; pointer-events: none;
+    background: color-mix(in srgb, #000 55%, transparent); color: var(--paper); font: var(--dw) 22px var(--display); letter-spacing: .2em; }
+  #dropzone.on { display: flex; }
+  #dropzone span { border: 2px dashed var(--gold); border-radius: var(--radius); padding: 40px 60px; }
 
   /* 五子棋 */
-  .modal.gomoku { width: min(620px, 96vw); }
+  .modal.gomoku { width: min(96vw, max(360px, calc(100vh - 150px))); }
   .gomoku .gbar { display: flex; align-items: center; gap: 12px; margin: -4px 0 10px; font-size: 14px; color: var(--paper-dim); }
   .gomoku .gbar b { color: var(--paper); font-weight: 600; }
   .gomoku .gbar .sp { flex: 1; }
   .gomoku canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
   .gomoku .foot { align-items: center; }
   .gomoku .foot .segs { display: flex; gap: 8px; flex-wrap: wrap; margin-right: auto; }
+
+  /* 二十一点 */
+  .modal.blackjack { width: min(96vw, max(360px, calc(100vh - 150px))); }
+  .blackjack .gbar { display: flex; align-items: center; gap: 12px; margin: -4px 0 10px; font-size: 14px; color: var(--paper-dim); }
+  .blackjack .gbar b { color: var(--paper); font-weight: 600; }
+  .blackjack .gbar .sp { flex: 1; }
+  /* 牌桌与五子棋棋盘一样是正方形，牌面尺寸按桌宽（cqw）缩放 */
+  .blackjack .felt { container-type: inline-size; aspect-ratio: 1; background: radial-gradient(ellipse at 50% 40%, #2f6b4f, #1b4332);
+    border-radius: 6px; padding: 5cqw 6cqw; display: grid; grid-template-rows: 1fr auto 1fr; align-items: center; }
+  .blackjack .lbl { color: #e8e2d0; font-size: 3.2cqw; }
+  .blackjack .lbl b { color: #f3d58a; margin-left: 1.2cqw; }
+  .blackjack .cards { display: flex; min-height: 25cqw; margin-top: 2cqw; }
+  .blackjack .cards .pcard + .pcard { margin-left: -5cqw; }
+  .blackjack .tip { border-top: 1px dashed rgba(232, 226, 208, .25); border-bottom: 1px dashed rgba(232, 226, 208, .25); padding: 2cqw 0;
+    color: #e8e2d0; font-size: 2.9cqw; line-height: 1.6; min-height: 6cqw; }
+  .blackjack .tip b { color: #f3d58a; font-weight: 600; }
+  .blackjack .tip .ev { display: inline-block; margin-right: 3cqw; opacity: .75; }
+  .blackjack .tip .ev.best { opacity: 1; color: #f3d58a; }
+  .blackjack .foot .btn.best { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+  .pcard { position: relative; flex: none; width: 17cqw; height: 24.5cqw; border-radius: 1.6cqw; background: #fbf8f1; color: #1c1c1c;
+    box-shadow: -.4cqw .4cqw 1.4cqw rgba(0, 0, 0, .35); font: 600 4cqw Georgia, 'Times New Roman', serif; }
+  .pcard.red { color: #c0392b; }
+  .pcard .tl, .pcard .br { position: absolute; line-height: 1.05; text-align: center; }
+  .pcard .tl { left: 1.3cqw; top: 1.1cqw; } .pcard .br { right: 1.3cqw; bottom: 1.1cqw; transform: rotate(180deg); }
+  .pcard .mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 8cqw; }
+  .pcard.back { background: repeating-linear-gradient(45deg, #8e2a22 0 1.4cqw, #a8362c 1.4cqw 2.8cqw); border: .7cqw solid #fbf8f1; }
+  .pcard.in { animation: bjIn .25s ease-out; }
+  @keyframes bjIn { from { transform: translateY(-16px); opacity: 0; } }
+  .blackjack .foot { align-items: center; flex-wrap: wrap; }
+  .blackjack .foot .segs { display: flex; gap: 10px; align-items: center; margin-right: auto; font-size: 14px; color: var(--paper-dim); }
+  .blackjack .foot .segs b { color: var(--gold); }
+
+  /* 游戏下拉菜单 */
+  .gmenu { position: relative; display: inline-flex; flex: none; }
+  .gmenu .themebtn svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform .15s; }
+  .gmenu.on .themebtn { border-color: var(--gold); color: var(--paper); }
+  .gmenu.on .themebtn svg { transform: rotate(180deg); }
+  .gdrop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 230px; padding: 6px; display: none; border-radius: var(--radius);
+    background: var(--night-2); border: 1px solid var(--rule); box-shadow: var(--shadow), 0 12px 34px color-mix(in srgb, #000 18%, transparent); }
+  .gmenu.on .gdrop { display: block; }
+  .gdrop button { display: flex; align-items: baseline; gap: 14px; width: 100%; padding: 8px 12px; border: 0; border-radius: 6px; background: none;
+    font-size: 14px; color: var(--paper); text-align: left; cursor: pointer; white-space: nowrap; }
+  .gdrop button:hover, .gdrop button:focus-visible { background: color-mix(in srgb, var(--gold) 14%, transparent); outline: none; }
+  .gdrop small { margin-left: auto; font-size: 12px; color: var(--mute); }
+
+  /* 坦克大战：画面按 FC 原生 256×224 绘制，整数倍放大，不做平滑 */
+  .modal.tank { width: auto; max-width: 98vw; padding: 16px 18px 16px; }
+  /* 宽 0、最小宽 100%：状态栏和底栏跟着画面宽，不把对话框撑宽 */
+  .tank .gbar { display: flex; align-items: center; gap: 14px; margin: -4px 0 10px; font-size: 14px; color: var(--paper-dim); width: 0; min-width: 100%; }
+  /* 两行定高：第一行关卡与分数，第二行增益或刚吃到的道具，有无都不跳动 */
+  .tank .gbar #tkMsg { flex: 1; min-width: 0; line-height: 1.6; height: 3.2em; }
+  .tank .gbar #tkMsg span { display: block; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tank .gbar .sp { display: none; }
+  .tank .gbar b { color: var(--paper); font-weight: 600; font-family: var(--mono); }
+  .tank .gbar .sp { flex: 1; }
+  .tank .crt { position: relative; margin: 0 auto; background: #000; border-radius: 4px; overflow: hidden; line-height: 0; }
+  .tank canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .tank .crt.scan::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0 calc(var(--px, 3px) - 1px), rgba(0, 0, 0, .22) calc(var(--px, 3px) - 1px) var(--px, 3px));
+    box-shadow: inset 0 0 60px rgba(0, 0, 0, .45); }
+  .tank .foot { align-items: center; margin-top: 12px; width: 0; min-width: 100%; }
+  .tank .foot .keys { margin-right: auto; font-size: 13px; color: var(--mute); }
+  .tank .foot .keys kbd { font: 12px var(--mono); color: var(--paper-dim); border: 1px solid var(--rule); border-radius: 4px; padding: 0 5px; }
+
+  /* 番茄钟：专注取印泥红，短休取青瓷，长休取金 */
+  [data-phase="focus"] { --pc: var(--seal); } [data-phase="short"] { --pc: var(--celadon); } [data-phase="long"] { --pc: var(--gold); }
+  .themebtn.pomo { gap: 7px; }
+  .themebtn.pomo svg { width: 16px; height: 16px; transform: rotate(-90deg); flex: none; }
+  .themebtn.pomo svg circle { fill: none; stroke-width: 3; }
+  .themebtn.pomo .tk { stroke: var(--rule); } .themebtn.pomo .pg { stroke: var(--pc); stroke-linecap: round; }
+  .themebtn.pomo b { display: none; font: 500 14px var(--mono); color: var(--pc); font-weight: 500; }
+  .themebtn.pomo.on { border-color: color-mix(in srgb, var(--pc) 60%, var(--rule)); color: var(--paper); }
+  .themebtn.pomo.on b { display: inline; }
+  .themebtn.pomo.on.paused b { opacity: .55; }
+  .modal.pomodoro { width: min(860px, 95vw); padding: 20px 24px 22px; max-height: 94vh; overflow: auto; }
+  .pomodoro h3 { display: flex; align-items: center; gap: 12px; }
+  .pomodoro h3 .sp { flex: 1; }
+  .pomodoro h3 .x { border: 0; background: none; color: var(--mute); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px; }
+  .pomodoro h3 .x:hover { color: var(--paper); }
+  .pomodoro .pgrid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 26px; }
+  .pomodoro .pleft { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .pomodoro .seg button.on { background: var(--pc); color: var(--night); }
+  .pomodoro .face { position: relative; width: min(300px, 78vw); aspect-ratio: 1; }
+  .pomodoro .face > svg { width: 100%; height: 100%; overflow: visible; }
+  .pomodoro .face .glow { position: absolute; inset: 14%; border-radius: 50%; pointer-events: none; transition: background .4s;
+    background: radial-gradient(circle, color-mix(in srgb, var(--pc) 16%, transparent), transparent 70%); }
+  .pomodoro .face .tick { stroke: var(--paper-dim); stroke-width: .5; opacity: .35; }
+  .pomodoro .face .tick.big { stroke-width: .9; opacity: .6; }
+  .pomodoro .face .track { fill: none; stroke: var(--rule); stroke-width: 3.2; }
+  .pomodoro .face .arc { fill: none; stroke: var(--pc); stroke-width: 3.2; stroke-linecap: round; transition: stroke-dashoffset .5s linear, stroke .4s; }
+  .pomodoro .face .tip { fill: var(--pc); filter: drop-shadow(0 0 3px var(--pc)); transition: fill .4s; }
+  .pomodoro .face .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .pomodoro .face .ph { font: var(--dw) 15px var(--display); letter-spacing: .5em; margin-right: -.5em; color: var(--pc); }
+  .pomodoro .face .t { font: 300 64px/1.1 var(--mono); letter-spacing: .02em; color: var(--paper); font-variant-numeric: tabular-nums; }
+  .pomodoro .face .sub { font-size: 13px; color: var(--mute); letter-spacing: .12em; min-height: 1.4em; }
+  .pomodoro.paused .face .t { animation: blink 1.8s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .45; } }
+  .pomodoro .beads { display: flex; gap: 9px; align-items: center; font-size: 12px; color: var(--mute); }
+  .pomodoro .beads i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--seal) 70%, var(--rule)); }
+  .pomodoro .beads i.on { background: var(--seal); border-color: var(--seal); box-shadow: 0 0 0 3px var(--seal-soft); }
+  .pomodoro .taskin { width: min(320px, 100%); text-align: center; background: transparent !important; border: 0 !important; border-bottom: 1px dashed var(--rule) !important;
+    border-radius: 0 !important; color: var(--paper); }
+  .pomodoro .taskin:focus { outline: none; border-bottom-color: var(--pc) !important; }
+  .pomodoro .ctl { display: flex; align-items: center; gap: 18px; }
+  .pomodoro .ctl button { border: 1px solid var(--rule); background: none; border-radius: 50%; width: 44px; height: 44px; cursor: pointer; color: var(--paper-dim);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+  .pomodoro .ctl button:hover { border-color: var(--pc); color: var(--paper); }
+  .pomodoro .ctl .go { width: 72px; height: 72px; background: var(--pc); border-color: var(--pc); color: var(--night); font: 600 16px var(--sans); letter-spacing: .15em;
+    box-shadow: 0 6px 22px color-mix(in srgb, var(--pc) 35%, transparent); }
+  .pomodoro .ctl .go:hover { color: var(--night); filter: brightness(1.08); }
+  .pomodoro .ctl svg { width: 18px; height: 18px; fill: currentColor; }
+  .pomodoro .addm { font-size: 12px; }
+  .pomodoro .pright { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .pomodoro .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pomodoro .kpi { border: 1px solid var(--rule); border-radius: min(var(--radius), 8px); padding: 9px 12px; }
+  .pomodoro .kpi b { display: block; font: 500 24px/1.2 var(--mono); color: var(--paper); }
+  .pomodoro .kpi small { font-size: 12px; color: var(--mute); letter-spacing: .1em; }
+  .pomodoro .ptitle { font-size: 13px; color: var(--mute); letter-spacing: .14em; margin: 0 0 6px; display: flex; align-items: center; }
+  .pomodoro .ptitle .hbtn { margin-left: auto; }
+  .pomodoro .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 96px; align-items: end; }
+  .pomodoro .week div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--mute); }
+  .pomodoro .week i { width: 100%; max-width: 26px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--seal) 45%, var(--rule)); min-height: 2px; transition: height .4s; }
+  .pomodoro .week .today i { background: var(--seal); }
+  .pomodoro .week .today { color: var(--paper); }
+  .pomodoro .week em { font-style: normal; font: 11px var(--mono); color: var(--paper-dim); }
+  .pomodoro .plog { list-style: none; margin: 0; padding: 0; max-height: 168px; overflow: auto; scrollbar-width: thin; }
+  .pomodoro .plog li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; padding: 5px 2px; border-bottom: 1px dashed var(--rule); font-size: 14px; }
+  .pomodoro .plog li:last-child { border-bottom: 0; }
+  .pomodoro .plog time { font: 12px var(--mono); color: var(--mute); }
+  .pomodoro .plog span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pomodoro .plog em { font-style: normal; font: 12px var(--mono); color: var(--paper-dim); }
+  .pomodoro .plog button { border: 0; background: none; color: var(--mute); cursor: pointer; opacity: 0; padding: 0 2px; }
+  .pomodoro .plog li:hover button { opacity: 1; } .pomodoro .plog button:hover { color: var(--seal); }
+  .pomodoro .plog .empty { display: block; color: var(--mute); font-size: 13px; border: 0; padding: 8px 2px; }
+  .pomodoro details { border-top: 1px solid var(--rule); padding-top: 10px; }
+  .pomodoro summary { cursor: pointer; font-size: 13px; color: var(--paper-dim); letter-spacing: .14em; }
+  .pomodoro summary:hover { color: var(--paper); }
+  .pomodoro .pset { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; margin-top: 10px; font-size: 14px; color: var(--paper-dim); }
+  .pomodoro .pset input[type=number] { width: 72px; padding: 3px 8px; text-align: right; font: 14px var(--mono); }
+  .pomodoro .pset input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--gold); }
+  @media (max-width: 760px) { .pomodoro .pgrid { grid-template-columns: 1fr; } }
+
+  /* 护眼：用眼提醒、暖光滤镜、追光。休息页与游戏固定用深青底，不随样式变亮 */
+  .themebtn.eye { gap: 6px; }
+  .themebtn.eye svg { width: 17px; height: 17px; flex: none; fill: none; stroke: var(--celadon); stroke-width: 1.7; }
+  .themebtn.eye b { display: none; font: 500 14px var(--mono); color: var(--celadon); }
+  .themebtn.eye.soon b { display: inline; }
+  .themebtn.eye.off svg { stroke: var(--mute); }
+  .themebtn.eye.due { border-color: var(--celadon); animation: blink 1.8s ease-in-out infinite; }
+  .modal.eyecare { width: min(600px, 94vw); max-height: 94vh; overflow: auto; }
+  .eyecare h3 { display: flex; align-items: center; }
+  .eyecare h3 .sp, .eyecare .sp { flex: 1; }
+  .eyecare h3 .x { border: 0; background: none; color: var(--mute); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px; }
+  .eyecare h3 .x:hover { color: var(--paper); }
+  .eyecare .eblock { border: 1px solid var(--rule); border-radius: min(var(--radius), 8px); padding: 12px 16px; margin-top: 12px; }
+  .eyecare h4 { margin: 0 0 8px; display: flex; align-items: center; gap: 10px; font: var(--dw) 15px var(--display); letter-spacing: .3em; color: var(--celadon); }
+  .eyecare h4 label { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font: 13px var(--sans); letter-spacing: 0; color: var(--paper-dim); cursor: pointer; }
+  .eyecare input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--celadon); }
+  .eyecare .enow { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--paper-dim); }
+  .eyecare .enext { font: 300 36px/1.1 var(--mono); color: var(--paper); font-variant-numeric: tabular-nums; }
+  .eyecare .ehint { margin: 8px 0 0; font-size: 13px; color: var(--mute); line-height: 1.6; }
+  .eyecare .eset { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; margin-top: 10px; font-size: 14px; color: var(--paper-dim); }
+  .eyecare .eset input[type=number] { width: 72px; padding: 3px 8px; text-align: right; font: 14px var(--mono); }
+  .eyecare .eset input[type=range] { width: 200px; padding: 0; border: 0; background: none; accent-color: var(--celadon); }
+  #eyeWarm { position: fixed; inset: 0; z-index: 9998; pointer-events: none; background: #FF9A3C; mix-blend-mode: multiply; opacity: 0; transition: opacity .8s; }
+  #eyeRest, #eyeGame { position: fixed; inset: 0; z-index: 70; display: none; color: #DCE9E4; }
+  #eyeRest { flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center;
+    background: radial-gradient(ellipse at 50% 42%, #1E3834, #0A1413 72%); }
+  #eyeRest.on { display: flex; animation: eyeIn .9s ease both; }
+  @keyframes eyeIn { from { opacity: 0; } }
+  #eyeRest .orb { position: relative; width: 190px; height: 190px; }
+  #eyeRest .orb svg { width: 100%; height: 100%; }
+  #eyeRest .orb circle { fill: none; stroke-width: 2.4; }
+  #eyeRest .orb .trk { stroke: rgba(134, 198, 190, .18); }
+  #eyeRest .orb .arc { stroke: #86C6BE; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+  #eyeRest .breath { position: absolute; inset: 28%; border-radius: 50%; background: radial-gradient(circle, rgba(134, 198, 190, .5), transparent 70%); animation: breathe 8s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { transform: scale(.75); opacity: .5; } 50% { transform: scale(1.45); opacity: 1; } }
+  #eyeRest .orb b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 300 46px var(--mono); }
+  #eyeRest h2, #eyeGame h2 { margin: 0 -.5em 0 0; font: var(--dw) 32px var(--display); letter-spacing: .5em; }
+  #eyeRest p, #eyeGame p { margin: 0; font-size: 16px; letter-spacing: .1em; color: #9DB8B1; }
+  #eyeRest .acts, #eyeGame .acts { display: flex; gap: 14px; margin-top: 10px; }
+  #eyeRest .acts button, #eyeGame .acts button, #eyeGame .x { border: 1px solid rgba(157, 184, 177, .35); background: none; color: #9DB8B1; border-radius: 999px;
+    padding: 6px 18px; font-size: 14px; cursor: pointer; }
+  #eyeRest .acts button:hover, #eyeGame .acts button:hover, #eyeGame .x:hover { border-color: #86C6BE; color: #DCE9E4; }
+  #eyeGame { background: #0A1012; }
+  #eyeGame.on { display: block; }
+  #eyeGame canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #eyeGame .x { position: absolute; top: 16px; right: 18px; padding: 4px 12px; }
+  #eyeGame .end { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(10, 16, 18, .86); }
+  #eyeGame.done .end { display: flex; }
+  @media (prefers-reduced-motion: reduce) { #eyeRest .breath { animation: none; } }
 
   /* 在跑提示条 */
   #running { display: none; font-size: 14px; color: var(--gold); background: var(--gold-soft); border-bottom: 1px solid var(--rule); }
@@ -345,6 +546,7 @@
   .intake .f { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .intake .w { grid-column: 1 / -1; font-size: 14px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip { font-size: 13px; padding: 1px 9px; border-radius: 999px; white-space: nowrap; align-self: start; }
+  .num { font: 600 13px/1.4 var(--mono); color: var(--gold); border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; margin-right: 6px; white-space: nowrap; flex: none; }
   .chip.ok { color: var(--celadon); background: var(--celadon-soft); }
   .chip.wait { color: var(--gold); background: var(--gold-soft); }
   .chip.done { color: var(--paper-dim); background: var(--night-3); }
@@ -376,6 +578,9 @@
   .report h3:first-of-type { margin-top: 4px; }
   .report p, .report li { margin: 2px 0; }
   .report ul { margin: 0; padding-left: 16px; }
+  .report table { border-collapse: collapse; margin: 6px 0; font-size: 14px; }
+  .report td { border: 1px solid var(--rule); padding: 4px 10px; vertical-align: top; }
+  .report tr:first-child td { color: var(--paper); font-weight: 600; background: var(--night-3); }
 
   #toast { position: fixed; right: 24px; bottom: 24px; background: var(--paper); color: var(--night); padding: 9px 16px; border-radius: 6px;
     font-size: 15px; display: none; box-shadow: 0 10px 30px color-mix(in srgb, #000 25%, transparent); z-index: 30; }
@@ -509,28 +714,147 @@
   .band .stamp > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .acts-inline .more-acts { display: none; }
   .acts-inline.more-on .more-acts { display: contents; }
-  .cal-bar { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 6px; }
-  .cal-bar small { font-size: 12px; color: var(--mute); }
-  .cal { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .cal[hidden] { display: none; }
-  .cal .mon-box { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); padding: 10px 12px 12px; }
-  .cal h3 { margin: 0 0 8px; font: var(--dw) 17px var(--display); letter-spacing: .2em; }
-  .cal h3 small { font: 13px var(--sans); color: var(--mute); letter-spacing: 0; margin-left: 8px; }
-  .cal .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
-  .cal .wh { font-size: 12px; color: var(--mute); text-align: center; padding: 3px 0; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-  .cal .cd { min-height: 78px; padding: 3px 5px 5px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 12px; overflow: hidden; }
-  .cal .cd.weekend { background: color-mix(in srgb, var(--paper) 3%, transparent); }
-  .cal .cd.past { opacity: .45; }
-  .cal .cd.today { box-shadow: inset 0 2px 0 var(--gold); background: var(--gold-soft); }
-  .cal .cd b { display: block; font: 14px var(--mono); }
-  .cal .ev { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; line-height: 1.5; color: var(--paper-dim); }
-  .cal .ev.hearing { color: var(--seal); }
-  .cal .ev.deadline { color: var(--gold); }
-  .cal .ev:hover { color: var(--paper); text-decoration: underline; }
-  @media (max-width: 900px) { .cal { grid-template-columns: 1fr; } }
+  /* 展开日历：每周一张计划本网格，左栏标上午、下午，正午虚线贯穿整周 */
+  .cal-bar { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 8px; }
+  .cal-bar small { font-size: 12.5px; color: var(--mute); }
+  .cal-legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--paper-dim); }
+  .cal-legend em { font-style: normal; display: inline-flex; align-items: center; gap: 6px; }
+  .cal-legend i, .cal .mh .st i { width: 9px; height: 9px; border-radius: 3px; background: var(--k); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k) 18%, transparent); }
+  .calbtn { display: inline-flex; align-items: center; gap: 7px; padding: 3px 14px 3px 11px !important; border-radius: 999px !important; transition: border-color .2s, color .2s, background .2s; }
+  .calbtn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .calbtn .chev { display: inline-block; transition: transform .3s; font-size: 11px; }
+  .calbtn.on { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
+  .calbtn.on .chev { transform: rotate(180deg); }
+  .calbtn:hover { color: var(--gold); border-color: var(--gold); }
+  #calDock { position: fixed; left: 50%; bottom: 22px; z-index: 30; display: flex; gap: 8px; padding: 6px; border: 1px solid var(--rule); border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px); box-shadow: var(--shadow);
+    transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+  #calDock.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+  #calDock .hbtn { margin: 0; padding: 4px 14px; border-radius: 999px; }
+  #calDock .hbtn[hidden] { display: none; }
+  .k-hearing { --k: var(--seal); } .k-deadline { --k: var(--gold); } .k-med { --k: var(--celadon); } .k-other { --k: color-mix(in srgb, var(--paper-dim) 80%, var(--celadon)); }
+
+  .cal { margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .cal .mon-box { position: relative; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); padding: 14px 16px 10px; overflow: hidden;
+    display: flex; flex-direction: column; max-height: var(--cal-h, none); }
+  /* 月份和星期行固定，周格在框内滚动，整张日历不超出一屏 */
+  .cal .weeks { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+  .cal.anim .mon-box { animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+  .cal.anim .mon-box + .mon-box { animation-delay: .09s; }
+  .cal.anim .ev { animation: fade .4s ease-out both; animation-delay: calc(var(--i, 0) * 12ms + .15s); }
+  .cal .mon-box::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 120px; pointer-events: none;
+    background: radial-gradient(420px 120px at 0% 0%, color-mix(in srgb, var(--gold) 10%, transparent), transparent 70%); }
+  .cal .mh { position: relative; display: flex; align-items: flex-end; gap: 14px; margin: 0 2px 12px; }
+  .cal .mh .mn { font: var(--dw) 46px/.86 var(--display); letter-spacing: -.02em; color: var(--paper);
+    background: linear-gradient(180deg, var(--paper), color-mix(in srgb, var(--paper) 55%, var(--gold))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .cal .mh .mu { display: flex; flex-direction: column; line-height: 1.15; padding-bottom: 1px; }
+  .cal .mh .mu b { font: var(--dw) 19px var(--display); letter-spacing: .2em; }
+  .cal .mh .mu small { font: 12.5px var(--mono); color: var(--mute); letter-spacing: .12em; }
+  .cal .mh .lu { font: 13px var(--kai); color: var(--paper-dim); letter-spacing: .12em; padding-bottom: 2px; }
+  .cal .mh .sts { margin-left: auto; display: flex; gap: 8px; padding-bottom: 2px; }
+  .cal .mh .st { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--paper-dim); padding: 3px 11px 3px 9px; border-radius: 999px;
+    background: color-mix(in srgb, var(--k) 9%, transparent); border: 1px solid color-mix(in srgb, var(--k) 26%, transparent); }
+  .cal .mh .st b { font: 600 14px var(--mono); color: var(--paper); }
+  .cal .mh .st.zero { opacity: .5; }
+
+  .cal .wkh, .cal .wk { display: grid; grid-template-columns: 26px repeat(7, minmax(0, 1fr)); }
+  .cal .wkh { border-bottom: 1px solid var(--rule); }
+  .cal .wkh span { text-align: center; font-size: 12.5px; letter-spacing: .3em; padding: 0 0 6px .3em; color: var(--mute); }
+  .cal .wkh span.we { color: color-mix(in srgb, var(--seal) 80%, var(--paper)); }
+  .cal .wk { grid-template-rows: auto auto minmax(30px, auto) minmax(30px, auto); border-bottom: 1px solid var(--rule); }
+  .cal .wk:last-child { border-bottom: 0; }
+  .cal .wk > * { min-width: 0; }
+  .cal .bgc { grid-row: 1 / -1; border-left: 1px solid var(--rule); transition: background .2s; }
+  .cal .bgc.we { background: color-mix(in srgb, var(--paper) 3.5%, transparent); }
+  .cal .bgc.out { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--paper) 3%, transparent) 6px 7px); }
+  .cal .bgc.hov { background: color-mix(in srgb, var(--paper) 6%, transparent); }
+  .cal .bgc.today { background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 20%, transparent), var(--gold-soft) 40%, color-mix(in srgb, var(--gold) 6%, transparent));
+    box-shadow: inset 0 2px 0 var(--gold), inset 1px 0 0 color-mix(in srgb, var(--gold) 45%, transparent), inset -1px 0 0 color-mix(in srgb, var(--gold) 45%, transparent); }
+  .cal .adb { grid-column: 2 / -1; grid-row: 2; pointer-events: none; border-bottom: 1px dotted var(--rule);
+    background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--gold) 4%, transparent)); }
+  .cal .noon { grid-column: 2 / -1; grid-row: 3; border-bottom: 1px dashed color-mix(in srgb, var(--rule) 70%, var(--paper-dim)); pointer-events: none; }
+  .cal .gl { grid-column: 1; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; font-size: 11px; letter-spacing: .35em; color: var(--mute); }
+  .cal .gl.am { grid-row: 3; } .cal .gl.pm { grid-row: 4; }
+  .cal .now { grid-row: 3; position: relative; pointer-events: none; background: color-mix(in srgb, var(--gold) 9%, transparent); }
+  .cal .now.pm { grid-row: 4; }
+  .cal .dh { grid-row: 1; display: flex; align-items: center; gap: 6px; padding: 6px 7px 3px; position: relative; }
+  .cal .dh .d { font: 600 15.5px/1 var(--mono); min-width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 50%; margin-left: -3px; }
+  .cal .dh .lu { font: 12px var(--kai); color: var(--mute); letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal .dh .lu.m1 { color: color-mix(in srgb, var(--seal) 75%, var(--paper)); }
+  .cal .dh .tag { margin-left: auto; font-size: 11.5px; letter-spacing: .25em; color: var(--gold); display: inline-flex; align-items: center; gap: 5px; }
+  .cal .dh .tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 0 var(--gold); animation: calping 2s infinite; }
+  @keyframes calping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 60%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+  .cal .dh.we .d { color: color-mix(in srgb, var(--seal) 70%, var(--paper)); }
+  .cal .dh.past .d { color: var(--mute); font-weight: 400; }
+  .cal .dh.out .d { color: color-mix(in srgb, var(--mute) 60%, transparent); font-weight: 400; }
+  .cal .dh.today .d { background: var(--gold); color: var(--night); box-shadow: 0 0 0 3px var(--gold-soft), 0 0 16px color-mix(in srgb, var(--gold) 55%, transparent); }
+  .cal .ad, .cal .am, .cal .pm { display: flex; flex-direction: column; gap: 3px; padding: 2px 5px 4px 6px; }
+  .cal .ad { grid-row: 2; padding-bottom: 5px; } .cal .am { grid-row: 3; padding-top: 4px; } .cal .pm { grid-row: 4; padding-top: 5px; }
+  .cal .ad:empty, .cal .am:empty, .cal .pm:empty { padding: 0; }
+
+  .cal .ev { position: relative; display: block; cursor: pointer; padding: 3px 6px 3px 9px; border-radius: min(var(--radius), 6px);
+    background: color-mix(in srgb, var(--k) 11%, transparent); box-shadow: inset 3px 0 0 var(--k);
+    font-size: 13px; line-height: 1.38; color: var(--paper); transition: background .18s, transform .18s, box-shadow .18s; }
+  .cal .ev > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
+  .cal .ev .t { font: 600 12px var(--mono); color: var(--k); margin-right: 5px; letter-spacing: -.02em; }
+  .cal .ev .lb { font-size: 11.5px; font-weight: 600; color: var(--k); margin-right: 5px; }
+  .cal .ev:hover { background: color-mix(in srgb, var(--k) 22%, transparent); transform: translateX(2px); box-shadow: inset 3px 0 0 var(--k), 0 4px 14px color-mix(in srgb, #000 18%, transparent); }
+  .cal .ev.k-hearing { background: linear-gradient(90deg, color-mix(in srgb, var(--k) 20%, transparent), color-mix(in srgb, var(--k) 8%, transparent)); }
+  .cal .ev.done { background: none; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--k) 40%, transparent); color: var(--mute); }
+  .cal .ev.done .t { color: var(--mute); }
+  .cal .ev.done > span::before { content: "✓ "; color: var(--celadon); font-weight: 700; }
+  .cal .ev.tbc { background: none; outline: 1px dashed color-mix(in srgb, var(--k) 55%, transparent); outline-offset: -1px; }
+  .cal .ev.tbc > span::after { content: " 待定"; font-size: 11px; color: var(--gold); }
+  .cal .ev.past:not(.done) { background: color-mix(in srgb, var(--k) 6%, transparent); color: var(--paper-dim); }
+  [data-style="saibo"] .cal .ev, [data-style="xuanjin"] .cal .ev { border-radius: 0; }
+  [data-style="saibo"] .cal .ev.k-hearing { box-shadow: inset 3px 0 0 var(--k), 0 0 10px color-mix(in srgb, var(--k) 25%, transparent); }
+  [data-style="xuanjin"] .cal .mon-box { border-color: transparent;
+    background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, var(--gold), transparent 22%, transparent 78%, color-mix(in srgb, var(--gold) 70%, transparent)) border-box; }
+  [data-style="jiguang"] .cal .mon-box { backdrop-filter: blur(22px) saturate(1.3); }
+
+  /* 悬停详情卡 */
+  #calTip { position: fixed; z-index: 70; width: 300px; padding: 12px 14px 11px; border-radius: var(--radius); pointer-events: none;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--k) 10%, var(--night-2)), var(--night-2) 55%); border: 1px solid color-mix(in srgb, var(--k) 30%, var(--rule));
+    box-shadow: inset 4px 0 0 var(--k), 0 18px 40px color-mix(in srgb, #000 35%, transparent); opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
+  #calTip.on { opacity: 1; transform: none; }
+  #calTip .k { font-size: 12px; letter-spacing: .2em; color: var(--k); }
+  #calTip .k b { font: 600 13px var(--mono); letter-spacing: 0; margin-left: 6px; color: var(--paper); }
+  #calTip h4 { margin: 4px 0 6px; font: var(--dw) 15px/1.45 var(--display); color: var(--paper); }
+  #calTip p { margin: 2px 0 0; font-size: 13px; color: var(--paper-dim); line-height: 1.5; }
+  #calTip p span { color: var(--mute); margin-right: 6px; }
+  @media (max-width: 1400px) { .cal { grid-template-columns: 1fr; } }
   .stamp.med .seal { color: var(--celadon) !important; border-color: var(--celadon) !important; background: var(--celadon-soft) !important; box-shadow: none !important; }
 
   /* 倒计时 */
+  .cmd > h2 { color: var(--gold); }
+  .cmdin { border: 1px solid var(--rule); border-radius: 10px; background: var(--night); padding: 10px 12px 8px; transition: border-color .2s, box-shadow .2s; }
+  .cmdin:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent), 0 0 18px color-mix(in srgb, var(--gold) 22%, transparent); }
+  .cmdin textarea { display: block; width: 100%; min-height: 50px; max-height: 200px; border: 0; background: transparent; padding: 0; resize: none; overflow: hidden;
+    font-size: 16px; line-height: 1.6; color: var(--paper); }
+  .cmdin textarea:focus { outline: none; }
+  .cmdin textarea::placeholder { color: var(--mute); letter-spacing: .05em; }
+  .cmdfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding-top: 7px; border-top: 1px dashed var(--rule); }
+  .cmdfoot small { font-size: 12px; color: var(--mute); letter-spacing: .05em; }
+  .cmdfoot .btn { padding: 3px 18px; letter-spacing: .3em; }
+  ul.cmdlog { list-style: none; padding: 0; margin: 8px 0 0; }
+  ul.cmdlog > li { border-bottom: 1px dashed var(--rule); padding: 6px 0; }
+  ul.cmdlog .ch { display: flex; gap: 8px; align-items: baseline; cursor: pointer; font-size: 14px; color: var(--paper-dim); }
+  ul.cmdlog .ch .t { font: 12px var(--mono); color: var(--mute); white-space: nowrap; }
+  ul.cmdlog .ch .q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ul.cmdlog li.open .ch .q { white-space: normal; color: var(--paper); }
+  ul.cmdlog .ans { margin-top: 6px; max-height: 460px; }
+  ul.cmdlog .thread { display: none; }
+  ul.cmdlog li.open .thread { display: block; }
+  ul.cmdlog .ch .fun { font-size: 12px; color: var(--gold); white-space: nowrap; }
+  ul.cmdlog .fuq { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; padding-top: 8px; border-top: 1px dotted var(--rule); font-size: 14px; color: var(--paper); }
+  ul.cmdlog .fuq .t { font: 12px var(--mono); color: var(--mute); white-space: nowrap; }
+  ul.cmdlog .fuq .chip { margin-left: auto; }
+  ul.cmdlog .ch .fubtn { padding: 1px 10px; font-size: 12px; white-space: nowrap; }
+  ul.cmdlog .fubox { display: none; gap: 8px; align-items: flex-end; margin-top: 8px; }
+  ul.cmdlog li.asking .fubox { display: flex; }
+  ul.cmdlog .fubox textarea { flex: 1; min-height: 32px; max-height: 120px; resize: vertical; border: 1px solid var(--rule); border-radius: 8px; background: var(--night); color: var(--paper); padding: 5px 8px; font: inherit; font-size: 14px; }
+  ul.cmdlog .fubox textarea:focus { outline: none; border-color: var(--gold); }
+  ul.cmdlog .ans .acts { margin-top: 6px; }
   .hero { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; padding: 16px 18px; }
   .hero svg { width: 96px; height: 96px; transform: rotate(-90deg); }
   .hero .track { fill: none; stroke: var(--rule); stroke-width: 5; }
@@ -551,6 +875,7 @@
   .intake li.grp { display: block; }
   .grp .gh { font: var(--dw) 16px var(--display); color: var(--gold); display: flex; align-items: baseline; gap: 10px; }
   .grp .gh small { font: 13px var(--sans); color: var(--mute); }
+  .grp .gh .gclose { margin-left: auto; font: 13px var(--sans); }
   .grp > ul { margin: 4px 0 0 3px; padding-left: 13px; border-left: 2px solid color-mix(in srgb, var(--gold) 40%, var(--rule)); }
   .grp > ul li:first-child { padding-top: 6px; }
   #today li:hover .f { color: var(--gold); }
@@ -558,8 +883,7 @@
   .chip.hot { color: var(--seal); background: var(--seal-soft); }
 
   /* 案件栏 */
-  .colhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 8px; position: sticky; top: 0; z-index: 5; border-radius: var(--radius);
-    background: color-mix(in srgb, var(--night) 78%, transparent); backdrop-filter: blur(12px); }
+  .colhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 8px; border-radius: var(--radius); }
   .colhead h2 { margin: 0; font: var(--dw) 19px var(--display); letter-spacing: .3em; display: flex; align-items: center; gap: 10px; }
   .colhead h2 .count { font: 600 14px var(--mono); letter-spacing: 0; padding: 1px 9px; border-radius: 999px; background: var(--seal); color: #fff; }
   .colhead h2 .count.zero { background: var(--night-3); color: var(--mute); }
@@ -591,9 +915,20 @@
   .case .matline { font-size: 13px; color: var(--mute); margin-top: 6px; }
   .case .matline a { color: var(--celadon); }
   .case .none { color: var(--mute); font-size: 14px; margin-top: 8px; }
-  .case .cacts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 11px; }
+  .case .cacts { display: flex; gap: 4px; flex-wrap: nowrap; white-space: nowrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); }
+  .case .cacts .pri, .case .cacts .sec { display: contents; }
+  .case .cacts .sec, .case .cacts.more-on .pri { display: none; }
+  .case .cacts.more-on .sec { display: contents; }
+  .case .cacts .more { margin-left: auto; }
+  .case .cacts { overflow-x: auto; scrollbar-width: none; }
   .case .cacts .btn, .case .line .btn { padding: 1px 10px; font-size: 13px; }
+  /* 卡片与清单里的操作按钮：去边框，改成浅底圆角小签，悬停才显色，免得一排方框抢眼 */
+  .case .cacts .btn, .acts-inline .btn { border-color: transparent; background: color-mix(in srgb, var(--paper) 6%, transparent); border-radius: 999px; color: var(--paper-dim); padding: 2px 11px; }
+  .case .cacts .btn:hover, .acts-inline .btn:hover { background: color-mix(in srgb, var(--gold) 14%, transparent); color: var(--gold); border-color: transparent; }
+  .case .cacts .btn.ghost { background: none; color: var(--mute); }
   .case .btn.go { border-color: var(--gold); color: var(--gold); }
+  .case .cacts .btn.go { border-color: transparent; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); font-weight: 600; }
+  .case .cacts .btn { padding: 2px 8px; flex: none; }
   .case.folded { padding: 9px 18px; }
   .case.folded .cbody { display: none; }
   .case.folded .chead h3 { font-size: 15.5px; font-weight: 500; }
@@ -746,6 +1081,9 @@
     main.wrap { flex: 1; min-height: 0; width: 100%; padding-top: 14px; padding-bottom: 16px; grid-template-rows: minmax(0, 1fr); align-items: stretch;
       grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 3.3fr); }
     .col { min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; padding: 3px 5px 8px 3px; }
+    /* 案件栏：标题钉在栏顶不动，只有卡片区滚动，卡片不从标题后面透出来 */
+    .col.c2 { overflow: hidden; padding-right: 0; }
+    .cscroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; padding: 2px 5px 8px 3px; margin: -2px 0 0 -3px; }
     .band .days { min-width: 0; grid-template-columns: repeat(14, minmax(0, 1fr)); }
   }
   @media (max-width: 1180px) { main.wrap { grid-template-columns: 1fr; } .say { order: 9; flex-basis: 100%; } }
@@ -781,7 +1119,7 @@
       <div><h1>天枢中台</h1><small id="meName"></small></div>
     </div>
     <div class="clock" id="clock">--:--:--<span id="date"></span></div>
-    <button class="themebtn" onclick="openDrawer('dReport')">汇报</button><button class="themebtn" onclick="openDrawer('dRules')">自动化<i class="dot off" id="rulesDot" hidden title="近 24 小时有规则失败"></i></button><button class="themebtn" onclick="Gomoku.open()" title="和电脑下一盘五子棋">五子棋</button>
+    <button class="themebtn" onclick="openDrawer('dReport')">汇报</button><button class="themebtn" onclick="openDrawer('dRules')">自动化<i class="dot off" id="rulesDot" hidden title="近 24 小时有规则失败"></i></button><span class="gmenu" id="gameMenu"><button class="themebtn" id="gameBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="gameDrop">游戏<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button><div class="gdrop" id="gameDrop" role="menu"><button role="menuitem" data-g="gomoku">五子棋<small>和电脑下一盘</small></button><button role="menuitem" data-g="blackjack">二十一点<small>和庄家玩一局</small></button><button role="menuitem" data-g="tank">坦克大战<small>守住天枢星</small></button><button role="menuitem" data-g="eye">追光<small>一分钟眼球操</small></button></div></span><button class="themebtn pomo" id="pomoBtn" data-phase="focus" onclick="Pomodoro.open()" title="番茄钟：专注与休息交替计时"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="tk" cx="10" cy="10" r="7.5"/><circle class="pg" id="pomoMini" cx="10" cy="10" r="7.5" stroke-dasharray="47.12" stroke-dashoffset="47.12"/></svg>番茄钟<b id="pomoBtnT"></b></button><button class="themebtn eye" id="eyeBtn" onclick="EyeCare.open()" title="护眼：用眼提醒、暖光滤镜、追光小游戏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>护眼<b id="eyeBtnT"></b></button>
     <span class="sep"></span>
     <span class="pill" id="hubState"><i class="dot"></i>连接中</span>
     <button class="themebtn" id="themeBtn" aria-expanded="false" aria-controls="themes">
@@ -809,22 +1147,31 @@
 
 <div class="wrap">
   <div class="band" aria-label="十四日庭期"><div class="days" id="days"></div></div>
-  <div class="cal-bar"><small>展开后看当月和下月；今天以前的日程不显示</small><button class="hbtn" id="calBtn" onclick="toggleCal()">展开日历 ▾</button></div>
+  <div class="cal-bar"><span class="cal-legend" id="calLegend" hidden><em class="k-hearing"><i></i>开庭</em><em class="k-deadline"><i></i>期限</em><em class="k-med"><i></i>调解</em><em class="k-other"><i></i>日程</em></span><small id="calNote">当月与下月，悬停看详情，点击定位到案件</small><button class="hbtn calbtn" id="calBtn" onclick="toggleCal()"></button></div>
   <div class="cal" id="cal" hidden></div>
+  <div id="calTip" aria-hidden="true"></div>
+  <div id="calDock"><button class="hbtn" id="calBack" onclick="calBack()">↩ 返回日历</button><button class="hbtn" onclick="calClose()">收起日历 ▴</button></div>
 </div>
 
 <main class="wrap">
   <div class="col c1">
+    <section class="cmd" id="cmdBox" hidden>
+      <h2>天枢令<small class="aside">交 Agent 去办</small></h2>
+      <div class="body"><div class="cmdin">
+        <textarea id="cmdIn" rows="2" placeholder="什么事都可以吩咐"></textarea>
+        <div class="cmdfoot"><small>Enter 下令　Shift+Enter 换行</small><button class="btn primary sm" id="cmdGo" onclick="sendCommand()">下令</button></div>
+      </div><ul class="cmdlog" id="cmdLog"></ul></div>
+    </section>
     <section class="hero" id="hero"></section>
     <section class="a-ask"><h2>等你决定 <span class="count zero" id="askN">0</span><small class="aside">飞书同步推送</small></h2><div class="body" id="asks"></div></section>
     <section class="a-today"><h2>今明两天 <span class="count zero" id="todayN">0</span><small class="aside" id="agendaNote"></small></h2><div class="body"><ul class="intake" id="today"></ul></div></section>
     <section class="a-intake"><h2>送审台 <small class="aside" id="inboxNote"></small><span class="selbar"><label><input type="checkbox" id="pickAll" onchange="pickAll(this.checked)">全选</label><span id="selActs" hidden><button class="hbtn go" onclick="batchReview()">出评审表（<span id="selN">0</span>）</button><button class="hbtn" onclick="batchDone()">标为已处理</button><button class="hbtn" onclick="pickAll(false)">清空</button></span></span></h2><div class="body"><ul class="intake pick" id="intake"></ul></div></section>
   </div>
   <div class="col c2">
-    <div class="colhead"><h2>案件 <span class="count zero" id="caseN">0</span></h2><small>一案一卡，按节点远近排</small>
+    <div class="colhead"><h2>案件 <span class="count zero" id="caseN">0</span></h2><small>一案一卡，按编号排；天枢令里可写「案3」</small>
       <span class="seg" id="segView"><button data-v="card">卡片</button><button data-v="list">清单</button></span>
-      <button class="hbtn" onclick="newSchedule()">+ 日程</button><button class="hbtn" onclick="newTask()">+ 待办</button></div>
-    <div id="cases" class="first"></div>
+      <button class="hbtn go" onclick="newIntake()" title="一句话或一份文件（传票、起诉状、判决书……）识别成日程、待办、案件；也可把文件直接拖进面板">+ 录入</button><button class="hbtn" onclick="newSchedule()">+ 日程</button><button class="hbtn" onclick="newTask()">+ 待办</button></div>
+    <div class="cscroll"><div id="cases" class="first"></div></div>
   </div>
   <div class="col c3">
     <section class="a-tasks"><h2>非诉事务 <span class="count zero" id="taskN">0</span><small class="aside" id="taskAside">不挂案件的客户事务</small><button class="hbtn" id="tasksView" onclick="toggleDone('tasks')">已完成</button><button class="hbtn" onclick="newLoose('非诉')">+ 添加</button></h2><div class="body"><ul class="intake" id="tasks"></ul></div></section>
@@ -835,13 +1182,118 @@
 <div class="modal-mask" id="goMask" onclick="if (event.target === this) Gomoku.close()">
   <div class="modal gomoku" role="dialog" aria-label="五子棋">
     <h3>五子棋</h3>
-    <div class="gbar"><span id="goMsg"></span><span class="sp"></span><span id="goScore"></span></div>
+    <div class="gbar"><span id="goMsg"></span><span class="sp"></span><span class="seg" id="goSnd" title="开关存本机浏览器"><button data-v="sfx">音效</button><button data-v="bgm">音乐</button></span><span id="goScore"></span></div>
     <canvas id="goBoard"></canvas>
     <div class="foot"><span class="segs"><span class="seg" id="goLevel" title="改难度会开新局"><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button></span>
       <span class="seg" id="goFirst"><button data-v="me">我先手</button><button data-v="ai">电脑先手</button></span></span>
       <button class="btn ghost" onclick="Gomoku.undo()">悔棋</button><button class="btn" onclick="Gomoku.reset()">新局</button><button class="btn ghost" onclick="Gomoku.close()">关闭</button></div>
   </div>
 </div>
+
+<div class="modal-mask" id="bjMask" onclick="if (event.target === this) Blackjack.close()">
+  <div class="modal blackjack" role="dialog" aria-label="二十一点">
+    <h3>二十一点</h3>
+    <div class="gbar"><span id="bjMsg"></span><span class="sp"></span><span class="seg" id="bjOpt" title="开关存本机浏览器"><button data-v="tip">提示</button><button data-v="sfx">音效</button></span><span id="bjScore"></span></div>
+    <div class="felt">
+      <div><span class="lbl">庄家<b id="bjDealerT"></b></span><div class="cards" id="bjDealer"></div></div>
+      <div class="tip" id="bjTip"></div>
+      <div><span class="lbl">你<b id="bjMeT"></b></span><div class="cards" id="bjMe"></div></div>
+    </div>
+    <div class="foot"><span class="segs">筹码 <b id="bjBank"></b><span class="seg" id="bjBet" title="每局下注"><button data-v="10">10</button><button data-v="50">50</button><button data-v="100">100</button></span></span>
+      <button class="btn" id="bjDeal" onclick="Blackjack.deal()">发牌</button><button class="btn" id="bjHit" onclick="Blackjack.hit()">要牌</button><button class="btn" id="bjStand" onclick="Blackjack.stand()">停牌</button><button class="btn ghost" id="bjDouble" onclick="Blackjack.dbl()">加倍</button><button class="btn ghost" onclick="Blackjack.close()">关闭</button></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="tkMask" onclick="if (event.target === this) Tank.close()">
+  <div class="modal tank" role="dialog" aria-label="坦克大战">
+    <h3>坦克大战</h3>
+    <div class="gbar"><span id="tkMsg"></span><span class="sp"></span><span class="seg" id="tkOpt" title="开关存本机浏览器"><button data-v="sfx">音效</button><button data-v="scan">扫描线</button></span></div>
+    <div class="crt" id="tkCrt"><canvas id="tkCv" width="256" height="224"></canvas></div>
+    <div class="foot"><span class="keys"><kbd>方向键</kbd>/<kbd>WASD</kbd> 移动　<kbd>空格</kbd>/<kbd>J</kbd> 开火　<kbd>回车</kbd> 开始、暂停　可接手柄</span>
+      <button class="btn" onclick="Tank.reset()">新局</button><button class="btn ghost" onclick="Tank.close()">关闭</button></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="pomoMask" onclick="if (event.target === this) Pomodoro.close()">
+  <div class="modal pomodoro" id="pomoBox" data-phase="focus" role="dialog" aria-label="番茄钟">
+    <h3>番茄钟<span class="sp"></span><button class="x" onclick="Pomodoro.close()" title="关闭（Esc），计时在后台继续" aria-label="关闭">×</button></h3>
+    <div class="pgrid">
+      <div class="pleft">
+        <span class="seg" id="pomoPhase"><button data-v="focus">专注</button><button data-v="short">短休</button><button data-v="long">长休</button></span>
+        <div class="face">
+          <div class="glow"></div>
+          <svg viewBox="-50 -50 100 100" aria-hidden="true"><g id="pomoTicks"></g>
+            <circle class="track" r="40"/><circle class="arc" id="pomoArc" r="40" transform="rotate(-90)" stroke-dasharray="251.33" stroke-dashoffset="0"/>
+            <circle class="tip" id="pomoTip" r="2.6" cx="0" cy="-40"/></svg>
+          <div class="mid"><span class="ph" id="pomoPh">专注</span><span class="t" id="pomoT">25:00</span><span class="sub" id="pomoSub"></span></div>
+        </div>
+        <div class="beads" id="pomoBeads"></div>
+        <input class="taskin" id="pomoTask" list="pomoTasks" maxlength="60" placeholder="这一轮专注做什么（可不填）" autocomplete="off"><datalist id="pomoTasks"></datalist>
+        <div class="ctl">
+          <button onclick="Pomodoro.reset()" title="重来本段"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+          <button class="go" id="pomoGo" onclick="Pomodoro.toggle()" title="开始或暂停（空格）">开始</button>
+          <button onclick="Pomodoro.skip()" title="跳到下一段，本段不计入"><svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM16 5h3v14h-3z"/></svg></button>
+        </div>
+        <button class="hbtn addm" onclick="Pomodoro.addMin(5)" title="本段再加 5 分钟">+5 分钟</button>
+      </div>
+      <div class="pright">
+        <div class="kpis"><div class="kpi"><b id="pomoK1">0</b><small>今日番茄</small></div><div class="kpi"><b id="pomoK2">0</b><small>今日专注</small></div><div class="kpi"><b id="pomoK3">0</b><small>连续天数</small></div></div>
+        <div><p class="ptitle">近七日</p><div class="week" id="pomoWeek"></div></div>
+        <div><p class="ptitle">今日记录<button class="hbtn" onclick="Pomodoro.exportLog()" title="导出全部记录为 CSV">导出</button></p><ul class="plog" id="pomoLog"></ul></div>
+        <details id="pomoSetBox"><summary>设置</summary>
+          <div class="pset">
+            <label for="psFocus">专注时长（分钟）</label><input type="number" id="psFocus" data-k="focus" min="1" max="180">
+            <label for="psShort">短休时长（分钟）</label><input type="number" id="psShort" data-k="short" min="1" max="60">
+            <label for="psLong">长休时长（分钟）</label><input type="number" id="psLong" data-k="long" min="1" max="120">
+            <label for="psEvery">每几个番茄长休一次</label><input type="number" id="psEvery" data-k="every" min="2" max="12">
+            <label for="psGoal">每日目标（个）</label><input type="number" id="psGoal" data-k="goal" min="1" max="30">
+            <label for="psAutoB">专注结束自动开始休息</label><input type="checkbox" id="psAutoB" data-k="autoBreak">
+            <label for="psAutoF">休息结束自动开始专注</label><input type="checkbox" id="psAutoF" data-k="autoFocus">
+            <label for="psSound">结束提示音</label><input type="checkbox" id="psSound" data-k="sound">
+            <label for="psNotify">桌面通知（窗口在后台也能看到）</label><input type="checkbox" id="psNotify" data-k="notify">
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="eyeMask" onclick="if (event.target === this) EyeCare.close()">
+  <div class="modal eyecare" role="dialog" aria-label="护眼">
+    <h3>护眼<span class="sp"></span><button class="x" onclick="EyeCare.close()" title="关闭（Esc）" aria-label="关闭">×</button></h3>
+    <div class="eblock">
+      <h4>用眼提醒<label><input type="checkbox" id="esOn" data-k="on">开启</label></h4>
+      <div class="enow"><span class="enext" id="eyeNext">--:--</span><span id="eyeNote"></span><span class="sp"></span><button class="btn" onclick="EyeCare.rest()">现在休息</button></div>
+      <p class="ehint">20-20-20 法则：每用眼 20 分钟，望向 6 米外 20 秒。到点全屏提示；窗口在后台时发桌面通知，回到面板再提示。番茄钟休息时自动顺延。</p>
+      <div class="eset">
+        <label for="esEvery">每隔（分钟）</label><input type="number" id="esEvery" data-k="every" min="5" max="120">
+        <label for="esSecs">每次看远处（秒）</label><input type="number" id="esSecs" data-k="secs" min="10" max="300">
+        <label for="esSound">提示音</label><input type="checkbox" id="esSound" data-k="sound">
+        <label for="esNotify">桌面通知（窗口在后台也能看到）</label><input type="checkbox" id="esNotify" data-k="notify">
+      </div>
+    </div>
+    <div class="eblock">
+      <h4>暖光滤镜<label><input type="checkbox" id="esWarm" data-k="warm">开启</label></h4>
+      <div class="eset"><label for="esWarmLv">强度</label><input type="range" id="esWarmLv" data-k="warmLv" min="5" max="45"></div>
+      <p class="ehint">给面板蒙一层暖色，减少蓝光，晚上用。只对本页面生效。</p>
+    </div>
+    <div class="eblock">
+      <h4>追光</h4>
+      <p class="ehint">约一分钟的眼球操：头不动，眼睛跟着光点左右、上下、斜线、画圈、远近移动，最后闭眼休息。光点变金时按空格或点鼠标。</p>
+      <div class="enow"><span id="eyeBest"></span><span class="sp"></span><button class="btn primary" onclick="EyeCare.play()">开始</button></div>
+    </div>
+  </div>
+</div>
+<div id="eyeRest" role="dialog" aria-label="看看远处">
+  <div class="orb"><i class="breath"></i><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle class="trk" r="44"/><circle class="arc" id="eyeArc" r="44" transform="rotate(-90)" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><b id="eyeRestT">20</b></div>
+  <h2>看看远处</h2>
+  <p>望向 6 米外的窗外或墙角，眨眨眼，跟着光圈慢慢呼吸</p>
+  <div class="acts"><button onclick="EyeCare.snooze()">推迟 5 分钟</button><button onclick="EyeCare.skip()" title="Esc">跳过</button></div>
+</div>
+<div id="eyeGame"><canvas id="eyeCv"></canvas><button class="x" onclick="EyeCare.quit()" title="退出（Esc）">退出</button>
+  <div class="end"><h2>追光完成</h2><p id="eyeScore"></p><div class="acts"><button onclick="EyeCare.play()">再来一次</button><button onclick="EyeCare.quit()">关闭</button></div></div>
+</div>
+<div id="eyeWarm" aria-hidden="true"></div>
 
 <div class="drawer-mask" id="drawerMask" onclick="closeDrawers()"></div>
 <aside class="drawer" id="dReport" aria-label="汇报">
@@ -854,6 +1306,7 @@
 <canvas id="deep" aria-hidden="true"></canvas>
 <div class="modal-mask" id="mask"><div class="modal" role="dialog" aria-modal="true"><h3 id="mTitle"></h3><div class="fields" id="mFields"></div><div class="foot"><button class="btn ghost" onclick="closeForm()">取消</button><button class="btn" id="mAlt" hidden></button><button class="btn primary" id="mOk">保存</button></div></div></div>
 <div id="toast" role="status"></div>
+<div id="dropzone"><span>松开即识别这份文件</span></div>
 <div id="busybar" aria-hidden="true"></div>
 
 <script>
@@ -864,8 +1317,8 @@ const bj = (d = new Date()) => new Date(d.toLocaleString('en-US', {timeZone: TZ}
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const when = iso => iso ? new Date(iso).toLocaleString('zh-CN', {timeZone: TZ, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}) : '';
 let reportKind = 'morning';
-// 本人称呼与本地经度由 /api/state 带来（config.json 的 本人、面板.经度）
-let ME = '', LON = 120;
+// 本人称呼、本地经度、天枢令开关由 /api/state 带来（config.json 的 本人、面板.经度、天枢令.启用）
+let ME = '', LON = 120, CMD_ON = false;
 
 /* ===== 样式：每种样式 7 个基色，字体、底纹、标记形状由 CSS 按 data-style 切换 ===== */
 const THEMES = {
@@ -961,7 +1414,7 @@ async function stopRun(id) { if (confirm(`停掉第 ${id} 轮？`) && await post
 
 
 /* ===== 表单弹窗 ===== */
-const DATA = {tasks: [], agenda: [], inbox: [], report: {}, marks: {}, names: {}};
+const DATA = {tasks: [], agenda: [], inbox: [], report: {}, marks: {}, names: {}, nums: null};
 const INFO = {};
 function field(f) {
   const v = esc(f.value ?? '');
@@ -1004,6 +1457,84 @@ function askAssistant(prefill = '') {
   openForm('交给助理', [{key: 'text', label: '要办的事', type: 'textarea', rows: 5, value: prefill,
     hint: '和在飞书里发给「天枢中台」机器人一样，结果发到飞书'}], v => assist(v.text), '交给助理');
 }
+/* ===== 天枢令：本人直接下令，交「天枢令」规则执行 ===== */
+const cmdIn = document.getElementById('cmdIn');
+const cmdFit = () => {
+  cmdIn.style.height = 'auto'; cmdIn.style.height = Math.max(50, Math.min(cmdIn.scrollHeight, 200)) + 'px';
+  cmdIn.style.overflowY = cmdIn.scrollHeight > 200 ? 'auto' : 'hidden';
+};
+cmdIn.addEventListener('input', cmdFit);
+cmdIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendCommand(); } });
+async function sendCommand() {
+  const text = cmdIn.value.trim();
+  if (!text) return cmdIn.focus();
+  document.getElementById('cmdGo').focus();
+  const res = await post('/api/command', {text});
+  if (res) { cmdIn.value = ''; cmdFit(); toast('天枢令已下达，答复出来后显示在下方'); CMD.open = new Set([res.subject]); loadState(); loadCommands(); }
+}
+/* 最近的命令与答复：刷新后一律折叠（本人 2026-11-24 定），刚下的令和新到的答复才展开；数据没变不重画，免得打断阅读 */
+const CMD = {raw: '', open: null, seen: {}, asking: new Set()};
+const CMD_CHIP = {'已答复': 'ok', '已办完': 'ok', '排队中': 'wait', '办理中': 'wait', '失败': 'bad', '被停止': 'bad', '没有答复': 'done', '未知': 'done'};
+async function loadCommands() {
+  let data;
+  try { data = await (await fetch('/api/commands')).json(); } catch { return; }
+  const items = data.items || [], raw = JSON.stringify(items);
+  if (raw === CMD.raw) return;
+  CMD.raw = raw;
+  if (!CMD.open) CMD.open = new Set();
+  for (const it of items) for (const r of [it, ...(it.follow || [])]) {
+    if (CMD.seen[r.subject] && CMD.seen[r.subject] !== '已答复' && r.state === '已答复') { toast('天枢令有答复了：' + r.text.slice(0, 24)); CMD.open.add(it.subject); }
+    CMD.seen[r.subject] = r.state;
+  }
+  // 重画前记下追问框里没发出的字和光标，重画后放回去
+  const log = document.getElementById('cmdLog'), drafts = {};
+  log.querySelectorAll('textarea.fuin').forEach(t => { if (t.value) drafts[t.dataset.p] = t.value; });
+  const focused = document.activeElement?.classList.contains('fuin') ? document.activeElement.dataset.p : null;
+  const ansOf = r => {
+    const body = r.answer ? md(r.answer)
+      : r.state === '失败' || r.state === '被停止' ? `<p class="bad">${esc(r.state)}${r.error ? '：' + esc(r.error) : ''}</p>`
+      : r.summary ? `<p>${esc(r.summary)}</p><p style="color:var(--mute)">没写答复文件，以上是回执。</p>`
+      : `<p style="color:var(--mute)">${r.state === '没有答复' ? '这条没有留下答复。' : '还在办，答复出来会显示在这里。'}</p>`;
+    return `<div class="ans report">${body}${r.path ? `<div class="acts"><button class="hbtn" onclick='openPath(${JSON.stringify(r.path)})'>打开答复文件</button></div>` : ''}</div>`;
+  };
+  log.innerHTML = items.map(it => {
+    const fu = it.follow || [], last = fu.length ? fu[fu.length - 1] : it;
+    const state = last.state, tag = fu.length ? `<span class="fun">追问 ${fu.length}</span>` : '';
+    const rounds = fu.map(r => `<div class="fuq"><span class="t">${esc(r.at)}</span>追问：${esc(r.text)}<span class="chip ${CMD_CHIP[r.state] || 'done'}">${esc(r.state)}</span></div>${ansOf(r)}`).join('');
+    const p = esc(last.subject);
+    const asking = CMD.asking.has(it.subject) || drafts[last.subject];
+    return `<li class="${CMD.open.has(it.subject) ? 'open' : ''}${asking ? ' asking' : ''}" data-s="${esc(it.subject)}">
+      <div class="ch" onclick="cmdToggle(this)"><span class="t">${esc(it.at)}</span><span class="q">${esc(it.text)}</span>${tag}<button class="hbtn fubtn" onclick="event.stopPropagation(); cmdAsk(this)">追问</button><button class="hbtn fubtn" onclick="event.stopPropagation(); cmdClose(this)" title="只从面板撤下，历史和答复文件不动">关闭</button><span class="chip ${CMD_CHIP[state] || 'done'}">${esc(state)}</span></div>
+      <div class="thread">${ansOf(it)}${rounds}
+        <div class="fubox"><textarea class="fuin" data-p="${p}" rows="1" placeholder="接着这条追问，Enter 发出">${esc(drafts[last.subject] || '')}</textarea><button class="hbtn go" onclick="sendFollow(this)">发出</button></div></div></li>`;
+  }).join('');
+  if (focused) { const t = log.querySelector(`textarea.fuin[data-p="${focused}"]`); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+}
+async function cmdClose(btn) {
+  const li = btn.closest('li'), q = li.querySelector('.q')?.textContent || '';
+  if (!confirm(`关闭这条天枢令？\n「${q.slice(0, 40)}」\n只从面板撤下，历史和答复文件不动。`)) return;
+  if (await post('/api/commands/close', {subject: li.dataset.s})) { li.remove(); CMD.raw = ''; toast('已关闭'); loadCommands(); }
+}
+function cmdToggle(el) {
+  const li = el.parentElement, s = li.dataset.s;
+  li.classList.toggle('open') ? CMD.open.add(s) : CMD.open.delete(s);
+}
+/* 追问：接着某条命令再问，交同一条线，Agent 接着上一轮的会话办 */
+function cmdAsk(btn) {
+  const li = btn.closest('li'), s = li.dataset.s;
+  li.classList.add('open', 'asking'); CMD.open.add(s); CMD.asking.add(s);
+  li.querySelector('textarea.fuin').focus();
+}
+async function sendFollow(btn) {
+  const t = btn.parentElement.querySelector('textarea'), text = t.value.trim();
+  if (!text) return t.focus();
+  const res = await post('/api/command', {text, parent: t.dataset.p});
+  if (res) { t.value = ''; CMD.asking.delete(res.root); t.closest('li').classList.remove('asking'); toast('追问已发出，答复出来后接在下方'); CMD.open.add(res.root); loadState(); loadCommands(); }
+}
+document.getElementById('cmdLog').addEventListener('keydown', e => {
+  if (e.target.classList.contains('fuin') && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendFollow(e.target.nextElementSibling); }
+});
+setInterval(() => CMD_ON && loadCommands(), 10000);
 async function openPath(path) { if (path && await post('/api/open', {path})) toast('已打开'); }
 
 /* ===== 待办 ===== */
@@ -1021,8 +1552,12 @@ function editTask(i) {
     {key: 'title', label: '事项', value: tk.title}, {key: 'due_date', label: '截止日', type: 'date', value: tk.due_date},
     {key: 'assigned_to', label: '负责人', value: tk.assigned_to}, {key: 'priority', label: '优先级', type: 'select', options: PRI, value: tk.priority || '中'},
     {key: 'status', label: '状态', type: 'select', options: ['待处理', '进行中', '已完成', '已取消'], value: tk.status},
+    {key: 'contact', label: '对接人', value: contactOf(tk.description), placeholder: '客户方经办人', hint: '改了会在说明里记一行「对接人：」'},
     {key: 'note', label: '补一句', placeholder: '可不填，记进任务说明'}],
-    async v => { if (await post(`/api/tasks/${tk.id}/update`, v)) { toast('已保存'); loadTasks(); } });
+    async v => {
+      const c = v.contact.trim(); delete v.contact;
+      if (c && c !== contactOf(tk.description)) v.note = [v.note, '对接人：' + c].filter(Boolean).join('\n');
+      if (await post(`/api/tasks/${tk.id}/update`, v)) { toast('已保存'); loadTasks(); } });
 }
 async function setTask(i, status) {
   const tk = DATA.tasks[i];
@@ -1100,6 +1635,78 @@ function newSchedule(prefillDate = '') {
     async v => { if (await post('/api/schedules/add', v)) { toast('已写入案件台账'); loadSlow(); } });
 }
 const SCH_TYPES = ['开庭', '会见当事人', '法院沟通', '文书提交', '外出调查', '顾问会议', '其他'];
+
+/* ===== 录入：一句话或一份文件识别成日程、待办、案件，本人确认后才写台账 ===== */
+function newIntake() {
+  openForm('录入', [
+    {key: 'text', label: '一句话', type: 'textarea', rows: 3, placeholder: '如：下周三上午九点半区法院开庭，甲公司与乙公司买卖合同；周五前给丙公司回复函件'},
+    {key: 'file', label: '或选文件', type: 'html', html: '<input type="file" id="inFile" accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png">',
+      hint: '传票、应诉通知书、起诉状、判决书等；扫描件要配了 MinerU 才读得出字。也可以把文件直接拖进面板'}],
+    async v => {
+      const f = document.getElementById('inFile').files[0];
+      if (!f && !v.text) { toast('先写一句话或选一份文件'); return false; }
+      const r = f ? await intakeUpload(f) : await post('/api/intake/text', {text: v.text});
+      if (!r) return false;
+      // 先让本弹窗关掉，再开确认弹窗（两者共用一个弹窗）
+      setTimeout(() => intakeConfirm(r), 0);
+    }, '识别');
+}
+async function intakeUpload(f) {
+  if (f.size > 40 * 1024 * 1024) { toast('文件超过 40 MB'); return null; }
+  const data = await new Promise((ok, bad) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = bad; rd.readAsDataURL(f); });
+  toast(`正在识别「${f.name}」…`);
+  return post('/api/intake/file', {name: f.name, data});
+}
+function intakeConfirm(r) {
+  const nw = r.new || {}, rd = r.read || {};
+  const rows = [['来源', r.source === 'file' ? `文件「${r.raw}」${r.doc ? '，认作' + r.doc : ''}` : `一句话：${r.raw}`],
+    ...Object.entries(rd).filter(([, v]) => v),
+    ['关联案件', r.case_id ? `${r.case_name}（按${r.how}对上台账）` : r.case_name ? '台账里没有，可新建' : '没对上台账里的案件']];
+  const info = `<div class="read">${rows.map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')}</div>`
+    + (r.notes || []).map(n => `<div class="warn">${esc(n)}</div>`).join('');
+  const fields = [
+    {key: 'info', label: '识别结果', type: 'html', html: info},
+    {key: 'action', label: '记成', type: 'select', options: ['建日程', '建待办', '只登记案件'], value: r.action},
+    {key: 'title', label: '标题', value: r.title, hint: '挂了案件的开庭日程，标题自动用案件名称'},
+    {key: 'date', label: '日期', type: 'date', value: r.date, hint: '日程的日期；待办的截止日'},
+    {key: 'time', label: '时间', type: 'time', value: r.time},
+    {key: 'type', label: '日程类型', type: 'select', options: SCH_TYPES, value: r.type},
+    {key: 'location', label: '地点', value: r.location},
+    {key: 'case_name', label: '关联案件', value: r.case_name, list: r.cases || [], placeholder: '可不填',
+      hint: '从下拉选台账里的案件；写新名称并把下一项选「是」则新建'},
+    {key: 'create', label: '新建案件', type: 'select', options: ['否', '是'], value: r.create},
+    {key: 'court_case_no', label: '案号', value: nw.court_case_no || rd['案号'] || ''},
+    {key: 'court_name', label: '法院', value: nw.court_name || rd['法院'] || ''},
+    {key: 'client_name', label: '我方', value: nw.client_name || rd['我方'] || ''},
+    {key: 'opponent_name', label: '对方', value: nw.opponent_name || rd['对方'] || ''},
+    {key: 'cause', label: '案由', value: nw.cause || rd['案由'] || '', hint: '案号到案由五项：新建案件时写进去；已有案件只补台账里空着的格子'}];
+  if (r.source === 'file') fields.push(
+    {key: 'evidence_deadline', label: '举证期限', type: 'date', value: r.evidence_deadline || '', hint: '文书上写明日期的才填，从送达日起算的不推算'},
+    {key: 'folder', label: '文件放到', value: r.folder, list: r.folders || [], placeholder: '卷宗文件夹，可不填',
+      hint: '复制进去，原文件不动、同名不覆盖；文件夹不存在会新建，须在资料根目录下'});
+  fields.push({key: 'description', label: '补一句', type: 'textarea', rows: 2, placeholder: '可不填，记进说明'});
+  openForm('确认录入', fields, async v => {
+    const res = await post('/api/intake/apply', {...v, source: r.source, raw: r.raw, file: r.file, case_id: r.case_id});
+    if (!res) return false;
+    toast(res.done.join('；') || '没有要写的');
+    loadSlow(); loadTasks();
+  }, '写入台账', null, true);
+}
+// 文件拖进面板任意处即识别
+(() => {
+  const dz = document.getElementById('dropzone'), hasFile = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  let n = 0;
+  addEventListener('dragenter', e => { if (hasFile(e)) { n++; dz.classList.add('on'); } });
+  addEventListener('dragleave', e => { if (hasFile(e) && --n <= 0) { n = 0; dz.classList.remove('on'); } });
+  addEventListener('dragover', e => { if (hasFile(e)) e.preventDefault(); });
+  addEventListener('drop', async e => {
+    if (!hasFile(e)) return;
+    e.preventDefault(); n = 0; dz.classList.remove('on');
+    const f = e.dataTransfer.files[0];
+    const r = f && await intakeUpload(f);
+    if (r) intakeConfirm(r);
+  });
+})();
 function editAgenda(i) {
   const it = DATA.agenda[i], refs = it.refs || [], sch = refs.find(r => r.kind === 'schedule'), kind = it.what.replace(/\s.*/, '');
   if (!refs.length) { toast('这一条没有可编辑的记录'); return; }
@@ -1121,15 +1728,19 @@ function editAgenda(i) {
   }, '保存', [
     // 登在案件上的开庭、期限不给「完成」：案件日期还在，标了也照样显示
     ...(onCase ? [] : [{label: '完成', fn: async () => { await doneAgenda(i); closeForm(); }}]),
-    {label: '取消这条', fn: async () => {
-    if (!confirm(`取消「${stripMed(it.name)}」${it.date.slice(5)} 这一条？\n日程标题前加【已取消】后不再显示；登在案件上的日期会被清空。案件台账里的记录不删除，可以在那边改回来。`)) return;
-    let ok = true;
-    for (const r of refs) {
-      if (r.kind === 'case') ok = !!(await post(`/api/cases/${r.id}/dates`, r.field === 'trial_date' ? {trial_date: '', trial_time: ''} : {[r.field]: ''})) && ok;
-      else ok = !!(await post(`/api/schedules/${r.id}/update`, {title: '【已取消】' + stripMed(r.title)})) && ok;
-    }
-    if (ok) { closeForm(); toast('已取消'); loadSlow(); }
-  }}]);
+    {label: '取消这条', fn: async () => { if (await cancelAgenda(i)) closeForm(); }}]);
+}
+async function cancelAgenda(i) {
+  const it = DATA.agenda[i], refs = it.refs || [];
+  if (!refs.length) { toast('这一条没有可取消的记录'); return false; }
+  if (!confirm(`取消「${stripMed(it.name)}」${it.date.slice(5)} 这一条？\n日程标题前加【已取消】后不再显示；登在案件上的日期会被清空。案件台账里的记录不删除，可以在那边改回来。`)) return false;
+  let ok = true;
+  for (const r of refs) {
+    if (r.kind === 'case') ok = !!(await post(`/api/cases/${r.id}/dates`, r.field === 'trial_date' ? {trial_date: '', trial_time: ''} : {[r.field]: ''})) && ok;
+    else ok = !!(await post(`/api/schedules/${r.id}/update`, {title: '【已取消】' + stripMed(r.title)})) && ok;
+  }
+  if (ok) { toast('已取消'); loadSlow(); }
+  return ok;
 }
 // 日程在台账里没有状态字段，办完的同取消一样记在标题前缀上，各处凭前缀不再显示
 async function doneAgenda(i) {
@@ -1195,59 +1806,206 @@ function renderDocket(data) {
       }).join('')}${items.length > 3 ? `<span class="more">另有 ${items.length - 3} 项</span>` : ''}</div></div>`;
   }
   document.getElementById('days').innerHTML = html;
-  DATA.cal = data.cal || DATA.agenda; DATA.caseNos = data.cases || DATA.caseNos || [];
+  DATA.cal = data.cal || DATA.agenda; DATA.caseNos = data.cases || DATA.caseNos || []; DATA.folders = data.folders || DATA.folders || {};
   renderCal();
   const h = DATA.agenda.filter(it => kindOf(it.what) === 'hearing').length, dl = DATA.agenda.filter(it => kindOf(it.what) === 'deadline').length;
   document.getElementById('agendaNote').textContent = data.error ? data.error : `两周内 ${h} 场开庭、${dl} 个期限`;
-  renderBoard();
+  // 首次打开时待办还没到，先画会只有挂开庭的卡，待办一到再插进来，整列跳一次
+  if (DATA.tasksLoaded) renderBoard();
 }
 
-/* 日历展开：当月和下月的开庭、期限、日程，按月历排 */
-let CAL_OPEN = localStorage.getItem('tianshu-cal') === '1';
-function toggleCal() { CAL_OPEN = !CAL_OPEN; localStorage.setItem('tianshu-cal', CAL_OPEN ? '1' : '0'); renderCal(); }
+/* 日历展开：当月和下月的开庭、期限、日程，按月历排。
+   每周分上午、下午两行（12:00 以前算上午），没有钟点的放在两行上方（本人 2026-11-23 定） */
+let CAL_OPEN = localStorage.getItem('tianshu-cal') === '1', CAL_Y = null;
+function toggleCal() {
+  CAL_OPEN = !CAL_OPEN; localStorage.setItem('tianshu-cal', CAL_OPEN ? '1' : '0');
+  const box = document.getElementById('cal');
+  // 入场动画只在点开时放一次，定时刷新重画不再闪
+  box.classList.toggle('anim', CAL_OPEN); clearTimeout(toggleCal.h); toggleCal.h = setTimeout(() => box.classList.remove('anim'), 1600);
+  renderCal();
+  // 停在收起按钮刚好露在吸顶标题栏下方，不让按钮滚到标题栏底下被挡住
+  if (CAL_OPEN) setTimeout(calToBar, 60);
+}
+const LUNAR = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {month: 'long', day: 'numeric'});
+const lunarDay = n => n === 10 ? '初十' : n === 20 ? '二十' : n === 30 ? '三十' : '初十廿三'[Math.floor(n / 10)] + '一二三四五六七八九'[(n - 1) % 10];
+function lunar(d) { const p = LUNAR.formatToParts(d), m = p.find(x => x.type === 'month').value, n = +p.find(x => x.type === 'day').value; return {m, n, s: n === 1 ? m : lunarDay(n)}; }
+const calKind = it => it.name.includes(MED) ? 'med' : kindOf(it.what);
+const isCaseNo = s => /^[（(]\d{4}[）)][^，。；\s]{1,20}号$/.test(s);
+// 从末尾剥一层成对括号：「标题（地点）」拆成标题和地点，括号可嵌套
+function peelTail(s) {
+  if (!/[)）]$/.test(s)) return [s, ''];
+  for (let i = s.length - 1, dep = 0; i >= 0; i--) {
+    if (s[i] === ')' || s[i] === '）') dep++;
+    else if ((s[i] === '(' || s[i] === '（') && --dep === 0) return i ? [s.slice(0, i), s.slice(i + 1, -1)] : [s, ''];
+  }
+  return [s, ''];
+}
+function calParse(it) {
+  let name = stripMed(it.name);
+  const done = name.includes('【已完成】'), tbc = name.includes('【待确认】');
+  name = name.replace(/【(已完成|待确认)】/g, '').trim()
+    .replace(/^\d{1,2}:\d{2}\s*[(（]([^)）]*)[)）]/, '$1').replace(/^\d{1,2}:\d{2}\s*[-－]\s*/, '');
+  const cut = name.indexOf('；'), main = cut < 0 ? name : name.slice(0, cut), extra = cut < 0 ? '' : name.slice(cut + 1);
+  const [title, tail] = peelTail(main);
+  const place = [whereOf(it), extra, tail].find(s => s && !isCaseNo(s)) || '';
+  const nos = [...new Set((it.name.match(NO_RE) || []).map(normNo))];
+  const k = calKind(it), what = it.what.replace(/\s*\d{1,2}:\d{2}/, '').trim();
+  const label = k === 'hearing' ? '开庭' : k === 'med' ? '调解' : what === '其他' ? '日程' : what;
+  return {title: title.trim(), place, nos, done, tbc, k, label, time: timeOf(it)};
+}
 function renderCal() {
   const box = document.getElementById('cal'), btn = document.getElementById('calBtn');
-  btn.textContent = CAL_OPEN ? '收起日历 ▴' : '展开日历 ▾';
+  btn.classList.toggle('on', CAL_OPEN);
+  btn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg><span>${CAL_OPEN ? '收起日历' : '展开日历'}</span><span class="chev">▾</span>`;
   box.hidden = !CAL_OPEN;
-  if (!CAL_OPEN) return;
-  const today = bj(); today.setHours(0, 0, 0, 0);
-  const byDay = {}, order = {hearing: 0, deadline: 1, other: 2};
+  document.getElementById('calLegend').hidden = !CAL_OPEN;
+  calTip();
+  if (!CAL_OPEN) { calDock(); return; }
+  const now = bj(), today = new Date(now); today.setHours(0, 0, 0, 0);
+  const byDay = {}, order = {hearing: 0, med: 0, deadline: 1, other: 2};
   (DATA.cal || []).forEach(it => (byDay[it.date] ||= []).push(it));
-  let html = '';
+  let html = '', seq = 0;
+  const ev = (it, past) => {
+    const p = calParse(it);
+    const head = p.time ? `<span class="t">${p.time}</span>` : p.label !== '日程' ? `<span class="lb">${esc(p.label)}</span>` : '';
+    return `<div class="ev k-${p.k}${p.done ? ' done' : ''}${p.tbc ? ' tbc' : ''}${past ? ' past' : ''}" style="--i:${seq++}" data-ci="${DATA.cal.indexOf(it)}" onclick="calPick(${DATA.cal.indexOf(it)})"><span>${head}${esc(p.title)}</span></div>`;
+  };
   for (let m = 0; m < 2; m++) {
-    const first = new Date(today.getFullYear(), today.getMonth() + m, 1);
-    const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    let cells = ['一', '二', '三', '四', '五', '六', '日'].map(w => `<div class="wh">${w}</div>`).join('') + '<div class="cd"></div>'.repeat((first.getDay() + 6) % 7);
-    for (let d = 1; d <= days; d++) {
-      const dt = new Date(first.getFullYear(), first.getMonth(), d), key = ymd(dt);
-      const items = (byDay[key] || []).sort((a, b) => order[kindOf(a.what)] - order[kindOf(b.what)] || timeOf(a).localeCompare(timeOf(b)));
-      const cls = ['cd', +dt === +today ? 'today' : dt < today ? 'past' : '', [0, 6].includes(dt.getDay()) ? 'weekend' : ''].join(' ');
-      cells += `<div class="${cls}"><b>${d}</b>${items.map(it => `<span class="ev ${kindOf(it.what)}" title="${esc(it.what + '｜' + it.name)}" onclick="calPick(${DATA.cal.indexOf(it)})">${esc((timeOf(it) || it.what.replace(/\s.*/, '')) + ' ' + stripMed(it.name))}</span>`).join('')}</div>`;
+    const first = new Date(today.getFullYear(), today.getMonth() + m, 1), last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+    const lead = (first.getDay() + 6) % 7, weeks = Math.ceil((lead + last.getDate()) / 7);
+    let body = '';
+    for (let w = 0; w < weeks; w++) {
+      let bg = '', fg = '';
+      for (let c = 0; c < 7; c++) {
+        const dt = new Date(first.getFullYear(), first.getMonth(), 1 - lead + w * 7 + c), key = ymd(dt), col = `grid-column:${c + 2}`;
+        const out = dt.getMonth() !== first.getMonth(), isToday = +dt === +today, past = dt < today, we = c >= 5;
+        const st = [we ? 'we' : '', out ? 'out' : '', isToday ? 'today' : past ? 'past' : ''].join(' ');
+        const l = lunar(dt);
+        bg += `<div class="bgc ${st}" style="${col}" data-day="${key}"></div>`;
+        if (isToday) bg += `<div class="now${now.getHours() >= 12 ? ' pm' : ''}" style="${col}"></div>`;
+        fg += `<div class="dh ${st}" style="${col}" data-day="${key}" title="农历${l.m}${lunarDay(l.n)}"><span class="d">${dt.getDate()}</span><span class="lu${l.n === 1 ? ' m1' : ''}">${l.s}</span>${isToday ? '<span class="tag">今日</span>' : ''}</div>`;
+        if (out) continue;
+        const items = (byDay[key] || []).sort((a, b) => order[calKind(a)] - order[calKind(b)] || timeOf(a).localeCompare(timeOf(b)));
+        const allday = items.filter(it => !timeOf(it)), am = items.filter(it => timeOf(it) && timeOf(it) < '12:00'), pm = items.filter(it => timeOf(it) >= '12:00');
+        fg += `<div class="ad" style="${col}" data-day="${key}">${allday.map(it => ev(it, past)).join('')}</div>`
+          + `<div class="am" style="${col}" data-day="${key}">${am.map(it => ev(it, past)).join('')}</div>`
+          + `<div class="pm" style="${col}" data-day="${key}">${pm.map(it => ev(it, past)).join('')}</div>`;
+      }
+      if (/class="ad"[^>]*><div/.test(fg)) bg += '<div class="adb"></div>';
+      body += `<div class="wk">${bg}<div class="noon"></div><div class="gl am">上午</div><div class="gl pm">下午</div>${fg}</div>`;
     }
     const mon = (DATA.cal || []).filter(it => it.date.slice(0, 7) === ymd(first).slice(0, 7));
-    html += `<div class="mon-box"><h3>${first.getFullYear()}年${first.getMonth() + 1}月<small>${mon.filter(it => kindOf(it.what) === 'hearing').length} 场开庭 · ${mon.filter(it => kindOf(it.what) === 'deadline').length} 个期限</small></h3><div class="grid">${cells}</div></div>`;
+    const cnt = k => mon.filter(it => k === 'hearing' ? ['hearing', 'med'].includes(calKind(it)) : calKind(it) === k).length;
+    const stat = (k, n, unit) => `<span class="st k-${k}${n ? '' : ' zero'}"><i></i><b>${n}</b>${unit}</span>`;
+    const l1 = lunar(first), l2 = lunar(last);
+    html += `<div class="mon-box"><div class="mh"><span class="mn">${first.getMonth() + 1}</span><span class="mu"><b>月</b><small>${first.getFullYear()}</small></span>`
+      + `<span class="lu">农历${l1.m}${lunarDay(l1.n)}至${l2.m === l1.m ? '' : l2.m}${lunarDay(l2.n)}</span>`
+      + `<span class="sts">${stat('hearing', cnt('hearing'), '场开庭')}${stat('deadline', cnt('deadline'), '个期限')}${stat('other', cnt('other'), '项日程')}</span></div>`
+      + `<div class="wkh"><span></span>${['一', '二', '三', '四', '五', '六', '日'].map((w, i) => `<span class="${i >= 5 ? 'we' : ''}">${w}</span>`).join('')}</div><div class="weeks">${body}</div></div>`;
   }
+  // 定时刷新重画时保住框内滚动位置；点开时当月滚到本周
+  const keep = [...box.querySelectorAll('.weeks')].map(w => w.scrollTop), opening = box.classList.contains('anim');
   box.innerHTML = html;
+  calFit();
+  box.querySelectorAll('.weeks').forEach((w, i) => w.scrollTop = keep[i] || 0);
+  if (opening || !keep.length) {
+    const w = box.querySelector('.weeks'), wk = w?.querySelector('.bgc.today')?.closest('.wk');
+    if (wk) w.scrollTop = wk.offsetTop - w.offsetTop;
+  }
+  calDock();
 }
+function calFit() {
+  const bar = document.querySelector('.cal-bar');
+  document.getElementById('cal').style.setProperty('--cal-h', Math.max(360, innerHeight - headH() - bar.offsetHeight - 8 - 10 - 16) + 'px');
+}
+addEventListener('resize', () => { if (CAL_OPEN) calFit(); });
+/* 日历悬停：同一天整列提亮，事项弹出详情卡 */
+function calTip(el) {
+  const tip = document.getElementById('calTip');
+  if (!el) { tip.classList.remove('on'); tip.dataset.ci = ''; return; }
+  if (tip.dataset.ci === el.dataset.ci) return;
+  tip.dataset.ci = el.dataset.ci;
+  const it = DATA.cal[+el.dataset.ci], p = calParse(it), d = new Date(it.date + 'T00:00:00'), l = lunar(d);
+  tip.className = 'k-' + p.k;
+  tip.innerHTML = `<div class="k">${esc(p.label)}${p.time ? `<b>${p.time}</b>` : ''}</div><h4>${esc(p.title)}</h4>`
+    + `<p><span>日期</span>${d.getMonth() + 1}月${d.getDate()}日 周${WEEK[d.getDay()]} · 农历${l.m}${lunarDay(l.n)}</p>`
+    + (p.place ? `<p><span>地点</span>${esc(p.place)}</p>` : '') + (p.nos.length ? `<p><span>案号</span>${esc(p.nos.join('，'))}</p>` : '')
+    + (p.done || p.tbc ? `<p><span>状态</span>${[p.done ? '已完成' : '', p.tbc ? '待确认' : ''].filter(Boolean).join('，')}</p>` : '');
+  const r = el.getBoundingClientRect(), W = 300, H = tip.offsetHeight;
+  const x = r.right + 10 + W < innerWidth ? r.right + 10 : Math.max(8, r.left - 10 - W);
+  tip.style.left = x + 'px'; tip.style.top = Math.max(8, Math.min(r.top - 6, innerHeight - H - 8)) + 'px';
+  requestAnimationFrame(() => tip.classList.add('on'));
+}
+(() => {
+  const box = document.getElementById('cal');
+  let hov = null;
+  box.addEventListener('mouseover', e => {
+    const day = e.target.closest('[data-day]')?.dataset.day || null;
+    if (day !== hov) {
+      box.querySelectorAll('.bgc.hov').forEach(b => b.classList.remove('hov'));
+      if (day) box.querySelectorAll(`.bgc[data-day="${day}"]`).forEach(b => b.classList.add('hov'));
+      hov = day;
+    }
+    const ev = e.target.closest('.ev');
+    if (ev) calTip(ev);
+  });
+  box.addEventListener('mouseout', e => { if (e.target.closest('.ev') && !e.relatedTarget?.closest?.('.ev')) calTip(); });
+  box.addEventListener('mouseleave', () => { box.querySelectorAll('.bgc.hov').forEach(b => b.classList.remove('hov')); hov = null; calTip(); });
+})();
 function calPick(ci) {
   const it = DATA.cal[ci], i = DATA.agenda.findIndex(a => a.date === it.date && a.what === it.what && a.name === it.name);
-  if (i >= 0) { focusAgenda(i); return; }
+  if (i >= 0) { CAL_Y = scrollY; focusAgenda(i); calDock(); return; }
   toast(`${it.date.slice(5)} ${it.what}｜${stripMed(it.name)}`);
 }
+/* 日历展开后很长，收起按钮在顶上：滚下去或点事项跳到案件卡后，底部浮出「返回日历」「收起日历」 */
+const headH = () => Math.max(0, document.querySelector('header').getBoundingClientRect().bottom);
+function calToBar() { scrollTo({top: document.querySelector('.cal-bar').getBoundingClientRect().top + scrollY - headH() - 8, behavior: 'smooth'}); }
+function calBack() {
+  if (CAL_Y === null) return calToBar();
+  scrollTo({top: CAL_Y, behavior: 'smooth'}); CAL_Y = null;
+}
+function calClose() {
+  CAL_Y = null;
+  if (CAL_OPEN) toggleCal();
+  document.querySelector('.band').scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+function calDock() {
+  const dock = document.getElementById('calDock');
+  if (!CAL_OPEN) { dock.classList.remove('on'); return; }
+  const bar = document.querySelector('.cal-bar').getBoundingClientRect(), cal = document.getElementById('cal').getBoundingClientRect();
+  // 被吸顶标题栏挡住也算看不见
+  dock.classList.toggle('on', bar.top < headH() || bar.bottom > innerHeight);
+  // 还在日历里往下翻时只需收起；离开日历区域（含点事项跳到案件卡）才给返回
+  document.getElementById('calBack').hidden = cal.bottom > 0 && cal.top < innerHeight && CAL_Y === null;
+}
+addEventListener('scroll', () => { cancelAnimationFrame(calDock.f); calDock.f = requestAnimationFrame(calDock); }, {passive: true});
 
-/* 案件卡的案号：按案件 id，对不上再按双方简称在台账全部在办案件里找唯一一件 */
+/* 案件卡的案号：按案件 id，再按台账名称、卡上写到的案号，最后按双方简称在台账全部在办案件里找唯一一件 */
 const CUT_CAUSE = /(承揽|房屋|买卖|合同|纠纷|建设|工程|施工|租赁|借款|借贷|劳动|劳务|侵权|保险|物业|股权|服务|追偿|担保|保证|案件|一案|仲裁|一审|二审|再审|执行).*$/;
+const NO_RE = /[（(]\d{4}[）)][^（()）\s，。；、]{1,20}?号/g;
+const normNo = s => (s || '').replace(/\(/g, '（').replace(/\)/g, '）').replace(/\s/g, '');
 function caseRec(c) {
   const all = DATA.caseNos || [];
   const byId = c.cid && all.find(x => x.id === c.cid);
   if (byId) return byId;
+  const byName = all.find(x => x.name && c.titles.has(x.name));
+  if (byName) return byName;
+  // 简称切不出双方的（如「甲公司某道路工程」），按待办说明里写到的案号找
+  const text = [...c.titles, ...c.tasks.map(({t}) => (t.title || '') + '\n' + (t.description || '')),
+    ...c.items.map(({it}) => it.what + '\n' + it.name)].join('\n');
+  const nos = new Set((text.match(NO_RE) || []).map(normNo));
+  const byNo = nos.size ? all.filter(x => nos.has(normNo(x.no))) : [];
+  if (byNo.length === 1) return byNo[0];
   for (const k of [c.key.replace(/^[tn]:/, ''), c.name, ...c.titles]) {
     const parts = (k || '').split(/诉|与|vs|VS|、|和|及/).map(s => s.replace(CUT_CAUSE, '').trim()).filter(s => s.length >= 2);
     if (parts.length < 2) continue;
     const hit = all.filter(x => parts.every(p => (x.name + x.client + x.opp).includes(p)));
     if (hit.length === 1) return hit[0];
   }
-  return null;
+  // 名称对不上的（待办照卷宗目录名写案件名），看卷宗：和台账某案登记的是同一个目录就认
+  const dirs = new Set([...c.tasks.map(({t}) => (DATA.mat || {})[t.id]?.folder), (DATA.folders || {})[c.key], INFO[c.key]?.folder].filter(Boolean));
+  const byDir = dirs.size ? all.filter(x => dirs.has((DATA.folders || {})[x.id])) : [];
+  return byDir.length === 1 ? byDir[0] : null;
 }
 
 /* 案件：把开庭、期限和待办按案件合成一张卡 */
@@ -1257,7 +2015,8 @@ function buildCases() {
   const cases = new Map(), rest = [];
   const get = (key, name) => { if (!cases.has(key)) cases.set(key, {key, name, items: [], tasks: [], med: false, no: '', cid: '', titles: new Set([name])}); return cases.get(key); };
   DATA.agenda.forEach((it, i) => {
-    if (kindOf(it.what) === 'other') return;
+    // 挂了案件的会议等「其他」日程并进案件卡
+    if (kindOf(it.what) === 'other' && !caseOf(it)) return;
     const cid = caseOf(it), cref = (it.refs || []).find(r => r.kind === 'case'), first = (it.refs || [])[0];
     const name = stripMed(cref ? cref.title : first ? first.title : it.name);
     const c = get(cid || 'n:' + name, name);
@@ -1273,28 +2032,93 @@ function buildCases() {
       const parts = ck.split(/诉|与|vs/i).map(s => s.trim()).filter(s => s.length >= 2);
       c = parts.length && all.find(c => parts.every(p => [...c.titles].some(n => n.includes(p))));
     }
-    if (!c && (ck || cn)) c = get('t:' + (ck || cn), ck || cn);
+    if (!c && (ck || cn)) c = get('t:' + (ck || cn), cn || ck);
+    if (c && cn) c.titles.add(cn);
     if (c) c.tasks.push({t, i}); else rest.push({t, i});
   });
-  const list = [...cases.values()];
-  for (const c of list) {
-    const lefts = c.items.map(x => x.it.left).filter(l => l >= 0);
-    const dues = c.tasks.flatMap(({t}) => (t.subtasks || []).length ? t.subtasks.filter(s => !s.done).map(s => dayLeft(s.due_date)) : [dayLeft(t.due_date)]).filter(v => v !== null);
-    c.next = lefts.length ? Math.min(...lefts) : 99;
-    c.due = dues.length ? Math.min(...dues) : 99;
-    c.score = Math.min(c.next, c.due);
-    // 只挂了待办的卡原先用待办里的案子简称（如「甲公司诉乙公司」）当标题；对上台账案件的，改用台账里的标准名称和案号
+  const all = [...cases.values()];
+  // 只挂了待办的卡原先用待办里的案子简称（如「甲公司诉乙公司」）当标题；对上台账案件的，改用台账里的标准名称和案号
+  for (const c of all) {
     if ((DATA.caseNos || []).length) {
       const r = caseRec(c);
       if (r) { c.cid = c.cid || r.id; c.name = r.name || c.name; c.no = c.no || r.no; } else c.unbuilt = !c.no;
     }
     c.id = c.cid || c.key;
+  }
+  // 对上同一台账案件的几张卡并成一张，留键就是台账 id 的那张
+  const byId = new Map();
+  for (const c of all) {
+    const m = byId.get(c.id);
+    if (!m) { byId.set(c.id, c); continue; }
+    const [keep, drop] = c.key === c.id ? [c, m] : [m, c];
+    keep.items.push(...drop.items); keep.tasks.push(...drop.tasks); drop.titles.forEach(x => keep.titles.add(x));
+    keep.med = keep.med || drop.med; keep.no = keep.no || drop.no; keep.unbuilt = keep.unbuilt && drop.unbuilt;
+    keep.items.sort((a, b) => a.i - b.i); keep.tasks.sort((a, b) => a.i - b.i);
+    byId.set(c.id, keep);
+  }
+  const list = [...byId.values()];
+  // 案件只能手动关闭（本人 2026-11-25 定）：上过面板的案件，待办办完、开庭过了也留着，点「关闭」才下；
+  // 台账里改成已结案的（须本人确认）也下。台账还没读到时先不补，免得已结案的闪一下
+  const live = new Set(list.map(c => c.id)), liveTitles = list.flatMap(c => [...c.titles]);
+  const recs = DATA.caseNos || [];
+  if (recs.length) for (const [key, v] of Object.entries(DATA.nums?.['案']?.items || {})) {
+    if (v.to || v.closed || live.has(key)) continue;
+    const isT = /^[tn]:/.test(key), rec = isT ? null : recs.find(x => x.id === key);
+    if (!isT && !rec) continue;
+    if (isT && liveTitles.includes(key.slice(2))) continue;
+    const name = rec?.name || v.title;
+    list.push({key, id: key, cid: rec ? key : '', name, no: rec?.no || '', items: [], tasks: [], med: false,
+      titles: new Set([name]), unbuilt: isT, sticky: true});
+  }
+  for (const c of list) {
+    c.members = [...c.tasks.map(({t}) => 'task:' + t.id), ...c.items.map(({it}) => agendaKey(it))];
+    const lefts = c.items.map(x => x.it.left).filter(l => l >= 0);
+    const dues = c.tasks.flatMap(({t}) => (t.subtasks || []).length ? t.subtasks.filter(s => !s.done).map(s => dayLeft(s.due_date)) : [dayLeft(t.due_date)]).filter(v => v !== null);
+    c.next = lefts.length ? Math.min(...lefts) : 99;
+    c.due = dues.length ? Math.min(...dues) : 99;
+    c.score = Math.min(c.next, c.due);
     c.title = DATA.names[c.id]?.title || c.name;
     c.folder = c.tasks.map(({t}) => (DATA.mat || {})[t.id]?.folder).find(Boolean) || INFO[c.id]?.folder || '';
   }
   for (const c of list) { c.auto = c.score <= 1 ? '急' : c.score <= 7 ? '常' : '缓'; c.manual = !!DATA.marks[c.key]; c.level = DATA.marks[c.key] || c.auto; }
-  list.sort((a, b) => RANK[a.level] - RANK[b.level] || a.score - b.score || a.next - b.next);
+  // 最后按名称定序：同级同天的几件原先按待办列表的先后排，勾掉或新挂一项就会互换位置
+  list.sort((a, b) => RANK[a.level] - RANK[b.level] || a.score - b.score || a.next - b.next || a.due - b.due
+    || a.title.localeCompare(b.title, 'zh-CN'));
+  // 上面的轻重顺序只决定新案件首次编号的先后，显示一律按编号
+  list.sort((a, b) => numKey('案', a.id) - numKey('案', b.id));
   return {list, rest};
+}
+/* 编号：案件、非诉、行政三栏各自编号（案1、非1、行1），号码记在本机 日志/面板编号.json，不回收；各栏按号升序排。
+   天枢令里可直接写「案3」「非5」「行2」（本人 2026-11-23 定） */
+const NUM_SYNC = {};
+const numOf = (cat, key) => DATA.nums?.[cat]?.items?.[key]?.no;
+const numKey = (cat, key) => numOf(cat, key) ?? 1e9;
+const agendaKey = it => 'sched:' + ((it.refs || [])[0]?.id || it.name);
+// 并掉的旧号（to 指向并入的那项，可能连着并了几次）只写进编号的悬停提示，卡上不显示（本人 2026-11-24 定）
+function numFrom(cat, key) {
+  const out = [];
+  for (const c of ['案', '非', '行']) for (const v of Object.values(DATA.nums?.[c]?.items || {})) {
+    let t = v.to, n = 0;
+    while (t && n++ < 10) { const e = DATA.nums?.[t[0]]?.items?.[t[1]]; if (!e?.to) break; t = e.to; }
+    if (t && t[0] === cat && t[1] === key && !(c === cat && v.no === numOf(cat, key))) out.push(c + v.no);
+  }
+  return out;
+}
+const numTag = (cat, key) => { const n = numOf(cat, key); if (!n) return ''; const old = numFrom(cat, key);
+  return `<span class="num" title="天枢令里写「${cat}${n}」即指这一项${old.length ? `；${old.join('、')} 已并入这一项，写旧号也指这里` : ''}">${cat}${n}</span>`; };
+function syncNums(cat, items) {
+  // 台账案件和待办都到齐了才编号，免得先给临时键编了号、对上台账后又换一个号
+  if (!DATA.tasksLoaded || DATA.taskErr || !(DATA.caseNos || []).length || NUM_SYNC[cat]) return;
+  const box = DATA.nums?.[cat]?.items || {}, keys = new Set(items.map(o => o.key));
+  const same = (a, b) => [...new Set(a || [])].sort().join('|') === (b || []).join('|');
+  // 有新项、改名、挂的待办日程变了、或有项不在了，就把整栏报给服务端，由它编号并判断哪项并进了哪项
+  const stale = items.some(o => { const v = box[o.key]; return !v || v.gone || v.to || (o.title && v.title !== o.title) || !same(o.members, v.members); })
+    || Object.entries(box).some(([k, v]) => !keys.has(k) && !v.gone && !v.to);
+  if (!stale) return;
+  NUM_SYNC[cat] = true;
+  fetch('/api/nums', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Panel': '1'}, body: JSON.stringify({cat, items})})
+    .then(r => r.ok ? r.json() : null).then(d => { NUM_SYNC[cat] = false; if (d) { DATA.nums = d; renderBoard(); } })
+    .catch(() => { NUM_SYNC[cat] = false; });
 }
 function todoRow(t, i, s) {
   const due = s ? s.due_date : t.due_date, left = dayLeft(due), pri = s ? s.priority : t.priority, who = s ? s.assigned_to : t.assigned_to;
@@ -1316,23 +2140,33 @@ function caseCard(c, n) {
   const mt = c.tasks.map(({t, i}) => ({mt: (DATA.mat || {})[t.id], i, t})).find(x => x.mt) || (c.tasks[0] ? {i: c.tasks[0].i, t: c.tasks[0].t} : null);
   const matline = mt ? `<div class="matline">微信材料：${mt.mt ? `${mt.mt.auto ? '自动绑定' : '已确认'} · ${esc(mt.mt.chats.join('、'))} · 已收 ${mt.mt.n} 件${mt.mt.pending ? ` · <b style="color:var(--gold)">待确认 ${mt.mt.pending} 件</b>` : ''}` : '未绑定'}</div>` : '';
   const hearing = c.items.find(x => kindOf(x.it.what) === 'hearing');
-  const acts = [
-    c.items[0] ? `<button class="btn go" onclick="draftAgenda(${c.items[0].i})">出稿</button>` : '',
+  const lead = c.items.find(x => kindOf(x.it.what) !== 'other') || c.items[0];
+  // 按钮排成一行（本人 2026-11-25 定）：常用的在行上，轻重、改名、编辑待办点「更多」在同一行换出来
+  const pri = [
+    lead ? `<button class="btn go" onclick="draftAgenda(${lead.i})">出稿</button>` : '',
     hearing ? hearingActs(hearing.it, hearing.i) : '',
     mt ? `<button class="btn" onclick="collectMaterials(${mt.i})">收微信材料</button>` : '',
     c.folder ? `<button class="btn" onclick="openPath(DATA.cases[${n}].folder)">打开卷宗</button>` : '',
-    `<button class="btn" onclick="newTask(DATA.cases[${n}].name)">+ 待办</button>`,
+    `<button class="btn" onclick="newTask(DATA.cases[${n}].name)">+ 待办</button>`].join('');
+  const sec = [
     `<button class="btn" onclick="setLevel(DATA.cases[${n}])">轻重</button>`,
     `<button class="btn" onclick="renameCase(${n})">改名</button>`,
-    c.tasks[0] ? `<button class="btn ghost" onclick="editTask(${c.tasks[0].i})">编辑待办</button>` : ''].join('');
+    c.tasks[0] ? `<button class="btn" onclick="editTask(${c.tasks[0].i})">编辑待办</button>` : ''].join('');
+  const acts = `<span class="pri">${pri}</span><span class="sec">${sec}</span>
+    <button class="btn ghost" onclick="closeCase(${n})" title="从面板上撤下，不改台账；以后挂上新的待办或日程会自动回来">关闭</button>
+    <button class="btn ghost more" onclick="const a=this.parentElement;a.classList.toggle('more-on');this.textContent=a.classList.contains('more-on')?'收起':'更多'">更多</button>`;
   const brief = folded ? `<span class="no">${c.items[0] ? esc(c.items[0].it.date.slice(5) + ' ' + c.items[0].it.what) : ''}${c.tasks.length ? ' · 待办 ' + c.tasks.length : ''}</span>` : '';
   return `<article class="case${hot ? ' hot' : ''}${c.med ? ' med' : ''}${folded ? ' folded' : ''}${SEL === c.key ? ' sel' : ''}" data-n="${n}" style="--i:${n}">
-    <div class="chead" onclick="pickCase(${n})" title="点一下选中"><h3 title="台账里的名称：${esc(c.name)}">${esc(c.title)}</h3>${c.med ? '<span class="chip ok">调解中</span>' : ''}${urgency}${lvChip(c)}<span class="no">${c.no ? esc(c.no) : c.unbuilt ? '台账未建案' : '案号待补'}</span>${brief}
+    <div class="chead" onclick="pickCase(${n})" title="点一下选中"><h3 title="台账里的名称：${esc(c.name)}">${numTag('案', c.id)}${esc(c.title)}</h3>${c.med ? '<span class="chip ok">调解中</span>' : ''}${urgency}${lvChip(c)}<span class="no">${c.no ? esc(c.no) : c.unbuilt ? '台账未建案' : '案号待补'}</span>${brief}
       <button class="fold" onclick="event.stopPropagation();foldCase(${n})">${folded ? '展开 ▾' : '收起 ▴'}</button></div>
     <div class="cbody">${nodes}${todos ? `<ul class="todo">${todos}</ul>` : `<div class="none">没有未办待办</div>`}${matline}<div class="extra"></div><div class="cacts">${acts}</div></div></article>`;
 }
 function renderBoard() {
-  const {list, rest} = buildCases();
+  const {list: full, rest} = buildCases();
+  // 只报挂着待办、日程的卡：留着的空卡不报，编号表里照旧记 gone，并卡判断（to）才不受影响。
+  // 手动关闭的卡照报不显示，服务端据此判断有没有挂上新的待办日程、要不要重新打开
+  syncNums('案', full.filter(c => !c.sticky).map(c => ({key: c.id, title: c.title, members: c.members})));
+  const list = full.filter(c => !isClosed('案', c.id));
   DATA.cases = list; DATA.rest = rest;
   const box = document.getElementById('cases');
   // 定时刷新时正在看「依据」的不重画，免得把展开的收回去
@@ -1351,6 +2185,17 @@ function renderBoard() {
   renderToday(); renderHero(); renderMisc();
   renderRest();
 }
+/* 关闭：面板上每一项都能手动撤下（本人 2026-11-25 定），记在 日志/面板编号.json 的 closed，不改台账 */
+const isClosed = (cat, key) => !!DATA.nums?.[cat]?.items?.[key]?.closed;
+async function closeItem(cat, key, members, title, open) {
+  const warn = open ? `\n台账里还有 ${open} 项未办的待办或日程，关闭不会办掉它们，只是面板上不再显示（今明两天栏照常提醒）。` : '';
+  if (!confirm(`从面板上关闭「${title}」？\n只撤下，不改台账；以后挂上新的待办或日程会自动回来。${warn}`)) return;
+  const d = await post('/api/nums/close', {cat, key, members});
+  if (d) { DATA.nums = d; toast('已关闭'); renderBoard(); }
+}
+function closeCase(n) { const c = DATA.cases[n]; closeItem('案', c.id, c.members, c.title, c.members.length); }
+function closeLoose(n) { const x = DATA.loose[n]; closeItem(LOOSE_NUM[x.cat], x.key, [x.key], x.title, 1); }
+function closeGroup(nc, name) { const ms = DATA.loose.filter(x => LOOSE_NUM[x.cat] === nc && x.group === name).map(x => x.key); closeItem(nc, 'act:' + name, ms, name, ms.length); }
 function foldCase(n) { const c = DATA.cases[n], el = document.querySelector(`.case[data-n="${n}"]`); FOLD[c.key] = !el.classList.contains('folded'); document.querySelector('#cases details[open]')?.removeAttribute('open'); renderBoard(); }
 function pickCase(n) { const c = DATA.cases[n]; SEL = SEL === c.key ? null : c.key;
   document.querySelectorAll('.case').forEach(el => el.classList.toggle('sel', DATA.cases[+el.dataset.n]?.key === SEL)); }
@@ -1385,7 +2230,7 @@ function paintInfo(n) {
     return ks.length ? `<div class="cg">${g}</div>` + [...ks.filter(k => !k.done), ...ks.filter(k => k.done)].map(row).join('') : ''; }).join('');
   el.innerHTML = (talk ? `<h4>最近沟通</h4><div class="tk">${talk}</div>` : '') + ((r.checks || []).length ? `<details class="chk"><summary title="取自 ${esc(r.pack)} 的「庭前待办」表和附录「未核事项」">开庭前待核${left ? `（${left} 项未核）` : '（都核过了）'}</summary><div class="cg src">来源：${esc(r.pack)}</div>${checks}</details>` : '');
   if (r.folder && !c.folder) { c.folder = r.folder;
-    document.querySelector(`.case[data-n="${n}"] .cacts`)?.insertAdjacentHTML('beforeend', `<button class="btn" onclick="openPath(DATA.cases[${n}].folder)">打开卷宗</button>`); }
+    document.querySelector(`.case[data-n="${n}"] .cacts .pri`)?.insertAdjacentHTML('beforeend', `<button class="btn" onclick="openPath(DATA.cases[${n}].folder)">打开卷宗</button>`); }
 }
 async function tickCheck(id, key, box) {
   box.closest('label').classList.toggle('ok', box.checked);
@@ -1481,17 +2326,28 @@ setInterval(tickHero, 1000);
    说明里写了「类别：行政」或「类别：非诉」的以它为准（后写的覆盖先写的）；写了「活动：名称」的并成一组。 */
 const ADMIN = /律协|专委会|委员|知产委|所务|管理层|办公会|讲座|授课|主讲|讲课|培训|论坛|沙龙|研讨|年会|大赛|展演|领队|参观|陪同|接待|专场|党支部|党建|工商联|政协|人大|协会|评优|报名|公众号|新闻稿|团建/;
 const metaOf = (text, k) => { const m = [...(text || '').matchAll(new RegExp(k + '[：:]\\s*([^\\n。；;]+)', 'g'))]; return m.length ? m[m.length - 1][1].trim() : ''; };
+/* 对接人：说明里写了「对接人：」的以它为准；否则取「来源：私聊××」的会话名，群聊取来源、原话、要点里第一个不是本人的发言人 */
+function contactOf(desc) {
+  const set = metaOf(desc, '对接人'); if (set) return set;
+  const lines = (desc || '').split('\n').map(l => l.trim()), src = (lines.find(l => /^来源[：:]/.test(l)) || '').slice(3);
+  const names = [...src.matchAll(/私聊\s*(.+?)(?=\s+\d{1,2}-\d{1,2}|[。；;]|$)/g)].map(m => m[1].trim());
+  if (!names.length) for (const l of [src, ...lines.filter(l => /^(原话|要点)[：:]/.test(l))])
+    for (const m of l.matchAll(/(?:^|[，：:；\s])([^\s，。；：:“”"]{2,12})“/g)) if (m[1] !== ME && !/^(本人|我)$/.test(m[1])) { names.push(m[1]); break; }
+  return [...new Set(names.filter(Boolean))].join('、');
+}
+const contactTag = x => { if (x.cat !== '非诉') return ''; const c = contactOf(x.desc); return c ? ` · 对接人：${esc(c)}` : ' · 对接人未记'; };
+const SRC_SKIP = /^(类别|活动|来源|对接人)[：:]/;
 function looseItems() {
   const out = [];
   (DATA.rest || []).forEach(({t, i}) => out.push({type: 'task', t, i, title: t.title, date: t.due_date || '', desc: t.description || ''}));
-  DATA.agenda.forEach((it, i) => { if (kindOf(it.what) !== 'other' || it.left < 0) return;
+  DATA.agenda.forEach((it, i) => { if (kindOf(it.what) !== 'other' || caseOf(it) || it.left < 0) return;
     out.push({type: 'sched', it, i, title: it.name, date: it.date, time: timeOf(it), desc: (it.refs || []).map(r => r.desc || '').join('\n')}); });
   for (const x of out) {
     const c = metaOf(x.desc, '类别');
     x.cat = c.includes('行政') ? '行政' : c.includes('非诉') ? '非诉' : ADMIN.test(x.title) ? '行政' : '非诉';
     x.group = metaOf(x.desc, '活动'); if (x.group === '无') x.group = '';
     const left = x.type === 'task' ? dayLeft(x.date) : x.it.left;
-    x.key = x.type === 'task' ? 'task:' + x.t.id : 'sched:' + ((x.it.refs || [])[0]?.id || x.title);
+    x.key = x.type === 'task' ? 'task:' + x.t.id : agendaKey(x.it);
     x.auto = (x.type === 'task' && x.t.priority === '高') || (left !== null && left <= 1) ? '急' : left === null || left > 7 ? '缓' : '常';
     x.manual = !!DATA.marks[x.key]; x.level = DATA.marks[x.key] || x.auto;
   }
@@ -1525,19 +2381,24 @@ async function openLoose(n) {
       toast('已打开，并记进这条事务'); loadSlow();
     }, '打开并记住');
 }
-function looseRow(x, n) {
-  if (x.type === 'sched') return `<li tabindex="0"><span class="f" title="${esc(x.title)}">${esc(x.title)}</span><span class="chip done">${esc(x.date.slice(5))}${x.time ? ' ' + esc(x.time) : ''}</span>
-    <span class="w">${lvChip(x)} 日程 · ${relDay(x.it.left)}</span>
-    <span class="acts-inline"><button class="btn" onclick="doneAgenda(${x.i})">完成</button><button class="btn" onclick="editAgenda(${x.i})">修改</button><button class="btn" onclick="openLoose(${n})">打开文件夹</button>${MORE_BTN}<span class="more-acts"><button class="btn" onclick="draftAgenda(${x.i})">出稿</button><button class="btn" onclick="classify(${n})">归类</button><button class="btn" onclick="setLevel(DATA.loose[${n}])">轻重</button></span></span></li>`;
+// mode：sub 是活动组里的子项，编号和关闭在组标题上；solo 是只有一项的活动，号和关闭按活动算
+function looseRow(x, n, mode) {
+  const nc = LOOSE_NUM[x.cat], tag = mode === 'sub' ? '' : numTag(nc, mode === 'solo' ? 'act:' + x.group : x.key);
+  const closeBtn = mode === 'sub' ? '' : `<button class="btn" onclick="${mode === 'solo' ? `closeGroup('${nc}',DATA.loose[${n}].group)` : `closeLoose(${n})`}" title="只从面板撤下，不改台账">关闭</button>`;
+  if (x.type === 'sched') return `<li tabindex="0"><span class="f" title="${esc(x.title)}">${tag}${esc(x.title)}</span><span class="chip done">${esc(x.date.slice(5))}${x.time ? ' ' + esc(x.time) : ''}</span>
+    <span class="w">${lvChip(x)} 日程${contactTag(x)} · ${relDay(x.it.left)}</span>
+    <span class="acts-inline"><button class="btn" onclick="doneAgenda(${x.i})">完成</button>${closeBtn}<button class="btn" onclick="editAgenda(${x.i})">修改</button><button class="btn" onclick="openLoose(${n})">打开文件夹</button>${MORE_BTN}<span class="more-acts"><button class="btn" onclick="draftAgenda(${x.i})">出稿</button><button class="btn" onclick="classify(${n})">归类</button><button class="btn" onclick="setLevel(DATA.loose[${n}])">轻重</button><button class="btn ghost" onclick="cancelAgenda(${x.i})">取消</button></span></span></li>`;
   const t = x.t, left = dayLeft(t.due_date), mt = (DATA.mat || {})[t.id];
   const chip = left === null ? '<span class="chip done">未定</span>' : left < 0 ? '<span class="chip hot">已逾期</span>' : left === 0 ? '<span class="chip wait">今天</span>' : `<span class="chip done">${esc(t.due_date.slice(5))}</span>`;
-  const src = (t.description || '').split('\n').find(l => l && !l.startsWith('[')) || '';
-  return `<li tabindex="0"><span class="f" title="${esc(t.title)}">${esc(t.title)}</span>${chip}
-    <span class="w">${lvChip(x)} 待办${t.assigned_to && t.assigned_to !== ME ? ' · ' + esc(t.assigned_to) : ''}${t.status === '进行中' ? ' · 进行中' : ''}${src ? ' · ' + esc(src.slice(0, 60)) : ''}${mt ? ` · 材料已收 ${mt.n} 件` : ''}</span>
-    <span class="acts-inline"><button class="btn" onclick="setTask(${x.i},'已完成')">完成</button><button class="btn" onclick="editTask(${x.i})">编辑</button><button class="btn" onclick="openLoose(${n})">打开文件夹</button>${MORE_BTN}<span class="more-acts">
+  // 非诉行已单列对接人，不再拿来源、类别行充当摘要
+  const src = (t.description || '').split('\n').find(l => l && !l.startsWith('[') && !(x.cat === '非诉' && SRC_SKIP.test(l))) || '';
+  return `<li tabindex="0"><span class="f" title="${esc(t.title)}">${tag}${esc(t.title)}</span>${chip}
+    <span class="w">${lvChip(x)} 待办${contactTag(x)}${t.assigned_to && t.assigned_to !== ME ? ' · ' + esc(t.assigned_to) : ''}${t.status === '进行中' ? ' · 进行中' : ''}${src ? ' · ' + esc(src.slice(0, 60)) : ''}${mt ? ` · 材料已收 ${mt.n} 件` : ''}</span>
+    <span class="acts-inline"><button class="btn" onclick="setTask(${x.i},'已完成')">完成</button>${closeBtn}<button class="btn" onclick="editTask(${x.i})">编辑</button><button class="btn" onclick="openLoose(${n})">打开文件夹</button>${MORE_BTN}<span class="more-acts">
       <button class="btn" onclick="draftTask(${x.i},0)">出稿</button><button class="btn" onclick="collectMaterials(${x.i})">收微信材料</button><button class="btn" onclick="classify(${n})">归类</button><button class="btn" onclick="setLevel(DATA.loose[${n}])">轻重</button><button class="btn ghost" onclick="setTask(${x.i},'已取消')">取消</button></span></span></li>`;
 }
-// 非诉、行政事务行上只留完成、编辑、打开文件夹，其余收进「更多」（本人 2026-11-17 定）
+const LOOSE_NUM = {'非诉': '非', '行政': '行'};
+// 非诉、行政事务行上只留完成、关闭、编辑、打开文件夹，其余收进「更多」（本人 2026-11-17 定，关闭 11-25 加在完成后面）
 const MORE_BTN = `<button class="btn ghost" onclick="event.stopPropagation();const s=this.parentElement;s.classList.toggle('more-on');this.textContent=s.classList.contains('more-on')?'收起':'更多'">更多</button>`;
 function renderLoose(cat, id, empty) {
   const items = DATA.loose.map((x, n) => ({x, n})).filter(o => o.x.cat === cat);
@@ -1549,13 +2410,24 @@ function renderLoose(cat, id, empty) {
   }
   for (const b of blocks) { b.rows.sort((a, c) => (a.x.date || '9999').localeCompare(c.x.date || '9999')); b.date = b.rows[0].x.date || '9999'; b.rank = Math.min(...b.rows.map(o => RANK[o.x.level])); }
   blocks.sort((a, b) => a.rank - b.rank || a.date.localeCompare(b.date));
+  // 上面的轻重顺序只决定新事项首次编号的先后，显示一律按编号。
+  // 同一活动的待办日程是一件事，只占一个号、一行（本人 2026-11-25 定：行3 备课件与行32 主讲日程看着是重复两条），号和关闭按活动算
+  const nc = LOOSE_NUM[cat];
+  for (const b of blocks) b.key = b.name ? 'act:' + b.name : b.rows[0].x.key;
+  syncNums(nc, blocks.map(b => ({key: b.key, title: b.name || b.rows[0].x.title, members: b.rows.map(o => o.x.key)})));
+  // 手动关闭的照报编号、不显示
+  blocks.splice(0, blocks.length, ...blocks.filter(b => !isClosed(nc, b.key)));
+  for (const b of blocks) b.no = numKey(nc, b.key);
+  blocks.sort((a, b) => a.no - b.no);
   document.getElementById(id).innerHTML = blocks.length ? blocks.map(b => {
-    const rows = b.rows.map(o => looseRow(o.x, o.n)).join('');
-    if (!b.name) return rows;
-    const ds = b.rows.map(o => o.x.date).filter(Boolean), span = ds.length ? (ds[0] === ds[ds.length - 1] ? ds[0].slice(5) : `${ds[0].slice(5)} 至 ${ds[ds.length - 1].slice(5)}`) : '';
-    return `<li class="grp"><div class="gh">${esc(b.name)}<small>${b.rows.length} 项${span ? ' · ' + span : ''}</small></div><ul class="intake">${rows}</ul></li>`;
+    if (!b.name) return looseRow(b.rows[0].x, b.rows[0].n);
+    if (b.rows.length === 1) return looseRow(b.rows[0].x, b.rows[0].n, 'solo');
+    const rows = b.rows.map(o => looseRow(o.x, o.n, 'sub')).join('');
+    const ds = b.rows.map(o => o.x.date).filter(Boolean).sort(), span = ds.length ? (ds[0] === ds[ds.length - 1] ? ds[0].slice(5) : `${ds[0].slice(5)} 至 ${ds[ds.length - 1].slice(5)}`) : '';
+    return `<li class="grp"><div class="gh">${numTag(nc, b.key)}${esc(b.name)}<small>${b.rows.length} 项${span ? ' · ' + span : ''}</small>
+      <button class="btn ghost gclose" onclick="closeGroup('${nc}',this.dataset.g)" data-g="${esc(b.name)}" title="整件事从面板撤下，不改台账">关闭</button></div><ul class="intake">${rows}</ul></li>`;
   }).join('') : `<li class="empty">${empty}</li>`;
-  return items.length;
+  return blocks.length;
 }
 function renderMisc() {
   DATA.loose = looseItems();
@@ -1711,7 +2583,7 @@ function inboxReview(k) {
 }
 
 function renderTasks(data) {
-  DATA.tasks = data.items || []; DATA.mat = data.materials || {}; DATA.taskErr = !!data.error;
+  DATA.tasks = data.items || []; DATA.mat = data.materials || {}; DATA.taskErr = !!data.error; DATA.tasksLoaded = true;
   renderBoard();
 }
 /* 非诉事务、行政事务两栏功能一致：未完成与已完成切换，右上角添加 */
@@ -1738,7 +2610,7 @@ async function loadTasks() {
   try {
     renderTasks(await getLive('/api/tasks'));
     if (VIEW.tasks === 'done' || VIEW.misc === 'done') renderDone(await (await fetch('/api/tasks/done')).json());
-  } catch {}
+  } catch { if (!DATA.tasksLoaded) { DATA.tasksLoaded = true; renderBoard(); } }
 }
 function newLoose(cat) {
   const groups = [...new Set((DATA.loose || []).filter(x => x.cat === cat).map(x => x.group).filter(Boolean))];
@@ -1749,10 +2621,11 @@ function newLoose(cat) {
     {key: 'time', label: '时间', type: 'time', hint: '只对日程有用'},
     {key: 'priority', label: '优先级', type: 'select', options: PRI, value: '中'},
     {key: 'group', label: '所属活动', list: groups, placeholder: '可不填', hint: '同一场活动的几项填同一个名字，会并成一组'},
+    ...(cat === '非诉' ? [{key: 'contact', label: '对接人', placeholder: '客户方经办人，如：王经理（甲公司）'}] : []),
     {key: 'note', label: '说明', type: 'textarea'}],
     async v => {
       if (!v.title) { toast('先写事项'); return false; }
-      const desc = `类别：${cat}${v.group ? '\n活动：' + v.group : ''}${v.note ? '\n' + v.note : ''}`;
+      const desc = `类别：${cat}${v.group ? '\n活动：' + v.group : ''}${v.contact ? '\n对接人：' + v.contact.trim() : ''}${v.note ? '\n' + v.note : ''}`;
       if (v.kind.startsWith('日程')) {
         if (!v.date) { toast('日程要填日期'); return false; }
         if (!await post('/api/schedules/add', {title: v.title, schedule_date: v.date, schedule_time: v.time, schedule_type: '其他', description: desc})) return false;
@@ -1766,12 +2639,14 @@ function md(text) {
   const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/~~(.+?)~~/g, '<s>$1</s>');
   return text.split('\n').filter(l => !l.startsWith('# ')).map(l => {
     if (l.startsWith('## ')) return `<h3>${inline(l.slice(3))}</h3>`;
+    if (l.startsWith('> ')) return `<p style="border-left:3px solid var(--gold);padding-left:10px">${inline(l.slice(2))}</p>`;
+    if (/^\s*\|.*\|\s*$/.test(l)) return /^[\s|:-]+$/.test(l) ? '' : `<tr>${l.trim().slice(1, -1).split('|').map(c => `<td>${inline(c.trim())}</td>`).join('')}</tr>`;
     let m = l.match(/^(\s*)[-*] (.*)$/);
     if (m) return `<li${m[1].length >= 2 ? ' class="sub"' : ''}>${inline(m[2])}</li>`;
     m = l.match(/^(\s*)(\d+)\. (.*)$/);
     if (m) return `<li class="num${m[1].length >= 2 ? ' sub' : ''}"><b>${m[2]}.</b> ${inline(m[3])}</li>`;
     return l.trim() ? `<p>${inline(l.trim())}</p>` : '';
-  }).join('').replace(/(<li[^>]*>.*?<\/li>)+/g, m => `<ul>${m}</ul>`);
+  }).join('').replace(/(<li[^>]*>.*?<\/li>)+/g, m => `<ul>${m}</ul>`).replace(/(<tr>.*?<\/tr>)+/g, m => `<table>${m}</table>`);
 }
 const REPORT_RULE = {morning: '每日晨报', evening: '每日晚报', weekly: '案件周研判'};
 const REPORT_EMPTY = {morning: '晨报（每天 08:00 出）', evening: '晚报（每天 18:00 出）', weekly: '周研判（每周日 18:00 出）'};
@@ -1829,6 +2704,7 @@ async function loadState() {
     const r = await fetch('/api/state'); const s = await r.json();
     if (s.me !== undefined && s.me !== ME) { ME = s.me; document.getElementById('meName').textContent = ME; }
     if (s.lon !== undefined) LON = +s.lon;
+    if (s.cmd !== undefined && !!s.cmd !== CMD_ON) { CMD_ON = !!s.cmd; document.getElementById('cmdBox').hidden = !CMD_ON; if (CMD_ON) loadCommands(); }
     if (!r.ok) throw new Error(s.error || r.status);
     renderState(s);
     document.documentElement.classList.remove('hub-off');
@@ -1839,6 +2715,7 @@ async function loadState() {
 }
 async function loadSlow() {
   try { DATA.marks = await (await fetch('/api/marks')).json(); } catch {}
+  try { DATA.nums = await (await fetch('/api/nums')).json(); } catch {}
   try { DATA.names = await (await fetch('/api/names')).json(); } catch {}
   try { renderDocket(await getLive('/api/agenda')); } catch {}
   try { renderInbox(await (await fetch('/api/inbox')).json()); } catch {}
@@ -2118,6 +2995,94 @@ const Gomoku = (() => {
   const $ = id => document.getElementById(id);
   const at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N) ? -1 : board[y][x];
 
+  // 声音全用 Web Audio 现场合成，不加载音频文件。落子是石子敲木盘的「嗒」，背景乐是五声音阶（D 宫）的随机拨弦
+  const Snd = (() => {
+    let ac, out, wet, mus, timer = null, next = 0, deg = 7, beat = 0;
+    const PENTA = [0, 2, 4, 7, 9];
+    const hz = i => 146.83 * 2 ** ((Math.floor(i / 5) * 12 + PENTA[((i % 5) + 5) % 5]) / 12);
+    function ctx() {
+      if (!ac) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        out = ac.createGain(); out.gain.value = .8; out.connect(ac.destination);
+        // 人造混响：指数衰减的噪声当冲激响应
+        const len = ac.sampleRate * 2.4, ir = ac.createBuffer(2, len, ac.sampleRate);
+        for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
+        wet = ac.createConvolver(); wet.buffer = ir;
+        const wg = ac.createGain(); wg.gain.value = .18; wet.connect(wg); wg.connect(out);
+        mus = ac.createGain(); mus.gain.value = 0; mus.connect(out); mus.connect(wet);
+      }
+      if (ac.state === 'suspended') ac.resume();
+      return ac;
+    }
+    const cache = {};
+    function play(buf, t, vol, {rate = 1, bus = out} = {}) {
+      const s = ac.createBufferSource(), g = ac.createGain();
+      s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol;
+      s.connect(g); g.connect(bus); s.start(t);
+    }
+    // 拨弦用 Karplus-Strong 算法：一段噪声在与音高等长的延迟线里反复平均衰减，听起来接近真弦（筝、琴一类）
+    function string(f) {
+      const key = f.toFixed(1);
+      if (cache[key]) return cache[key];
+      const sr = ac.sampleRate, len = Math.round(sr * 3), P = Math.round(sr / f), buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        d[i] = i < P ? (Math.random() + Math.random() - 1) * .8 : .996 * .5 * (d[i - P] + d[i - P - 1 < 0 ? 0 : i - P - 1]);
+        if (i > len - 2000) d[i] *= (len - i) / 2000;
+      }
+      return cache[key] = buf;
+    }
+    // 落子声：几组快速衰减的谐振叠加，近似石子敲在木棋盘上的「嗒」；电脑的子音色略低
+    function click(mine) {
+      const key = mine ? 'me' : 'ai';
+      if (cache[key]) return cache[key];
+      const sr = ac.sampleRate, len = Math.round(sr * .15), buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0), k = mine ? 1 : .9;
+      const modes = [[1850 * k, .5, .016], [3100 * k, .3, .009], [4700 * k, .15, .005], [620 * k, .35, .028], [170, .45, .04]];
+      let peak = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        let v = t < .002 ? (Math.random() * 2 - 1) * (1 - t / .002) * .6 : 0;
+        for (const [f, a, tau] of modes) v += a * Math.sin(2 * Math.PI * f * t) * Math.exp(-t / tau);
+        d[i] = v; peak = Math.max(peak, Math.abs(v));
+      }
+      for (let i = 0; i < len; i++) d[i] /= peak;
+      return cache[key] = buf;
+    }
+    function pluck(f, t, vol, bus = mus) { play(string(f), t, vol, {bus}); }
+    function stone(mine) { ctx(); play(click(mine), ac.currentTime, .6, {rate: .96 + Math.random() * .08}); }
+    function end(kind) {
+      const t = ctx().currentTime + .15;
+      const seq = {win: [5, 7, 9, 10, 12], lose: [9, 7, 6, 4], draw: [5, 7]}[kind], gap = kind === 'win' ? .12 : .28;
+      seq.forEach((i, k) => pluck(hz(i), t + k * gap, .45, out));
+    }
+    function undo() { ctx(); play(click(true), ac.currentTime, .3, {rate: 1.25}); }
+    function tick() {
+      if (next < ac.currentTime) next = ac.currentTime + .05;
+      while (next < ac.currentTime + .6) {
+        if (beat % 8 === 0) pluck(hz(beat % 16 ? -2 : -5), next, .3);
+        // 每八拍的末两拍多留白，听起来像一句一句
+        if (Math.random() < (beat % 8 >= 6 ? .2 : .55)) {
+          deg = Math.min(12, Math.max(4, deg + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
+          pluck(hz(deg), next, .28);
+          if (Math.random() < .15) pluck(hz(deg - 3), next + .03, .16);
+        }
+        next += .5; beat++;
+      }
+    }
+    function music(on) {
+      if (on) {
+        if (timer) return;
+        ctx(); mus.gain.cancelScheduledValues(ac.currentTime); mus.gain.setTargetAtTime(1, ac.currentTime, .5);
+        next = ac.currentTime + .1; beat = 0; timer = setInterval(tick, 200); tick();
+      } else if (timer) {
+        clearInterval(timer); timer = null;
+        mus.gain.cancelScheduledValues(ac.currentTime); mus.gain.setTargetAtTime(0, ac.currentTime, .2);
+      }
+    }
+    return {stone, end, undo, music};
+  })();
+  const sfx = () => store.sfx !== false, bgm = () => store.bgm !== false;
+  function sndUI() { document.querySelectorAll('#goSnd button').forEach(b => b.classList.toggle('on', b.dataset.v === 'sfx' ? sfx() : bgm())); }
+
   function load() {
     try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { store = {}; }
     if (LEVELS[store.level]) level = store.level;
@@ -2209,9 +3174,10 @@ const Gomoku = (() => {
 
   function place(x, y, who) {
     board[y][x] = who; hist.push([x, y, who]);
+    if (sfx()) Snd.stone(who === ME);
     const five = fiveFrom(x, y);
-    if (five) { over = true; win = five; who === ME ? score.w++ : score.l++; save(); }
-    else if (hist.length === N * N) { over = true; score.d++; save(); }
+    if (five) { over = true; win = five; who === ME ? score.w++ : score.l++; save(); if (sfx()) Snd.end(who === ME ? 'win' : 'lose'); }
+    else if (hist.length === N * N) { over = true; score.d++; save(); if (sfx()) Snd.end('draw'); }
     draw(); status();
   }
   function status() {
@@ -2272,6 +3238,7 @@ const Gomoku = (() => {
   }
   function undo() {
     if (busy || !hist.length) return;
+    if (sfx()) Snd.undo();
     // 退到上一次轮到本人落子的时候；已分胜负的局悔棋后战绩扣回
     if (over && win) { hist[hist.length - 1][2] === ME ? score.w-- : score.l--; save(); }
     do { const [x, y] = hist.pop(); board[y][x] = 0; } while (hist.length && hist[hist.length - 1][2] === ME);
@@ -2279,16 +3246,1349 @@ const Gomoku = (() => {
     over = false; win = null; draw(); status();
   }
   function open() {
-    load(); $('goMask').classList.add('on');
+    load(); $('goMask').classList.add('on'); sndUI();
+    if (bgm()) Snd.music(true);
     if (!board) reset(); else { draw(); status(); }
   }
-  function close() { $('goMask').classList.remove('on'); }
+  function close() { $('goMask').classList.remove('on'); Snd.music(false); }
   $('goBoard').addEventListener('click', click);
+  window.addEventListener('resize', () => { if (board && $('goMask').classList.contains('on')) draw(); });
   document.querySelectorAll('#goFirst button').forEach(b => b.onclick = () => { if (busy) return; first = b.dataset.v; reset(); });
   document.querySelectorAll('#goLevel button').forEach(b => b.onclick = () => { if (busy) return; level = b.dataset.v; pick(); save(); reset(); });
+  document.querySelectorAll('#goSnd button').forEach(b => b.onclick = () => {
+    const k = b.dataset.v; store[k] = !(k === 'sfx' ? sfx() : bgm()); save(); sndUI();
+    if (k === 'bgm') Snd.music(store.bgm);
+  });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   window.addEventListener('resize', () => { if ($('goMask').classList.contains('on')) draw(); });
   return {open, close, undo, reset};
+})();
+
+/* 二十一点：本人对庄家，6 副牌一个牌靴，开局时剩不到四分之一就重洗。庄家不到 17 点补牌，17 点及以上停（软 17 也停）；
+   首两张 21 点为黑杰克，赔 3 赔 2；首两张可加倍（加注一倍、只再要一张）。不设分牌和保险。
+   提示打开时：每一步按牌靴里剩下的牌算出停牌、要牌、加倍各自的期望并标出最优；下注前按 Hi-Lo 记牌给押注建议；
+   一局结束复盘本人哪一步偏离了最优走法。筹码、战绩存本机浏览器，筹码不够最小一注时补回 1000。 */
+const Blackjack = (() => {
+  const KEY = 'tianshu.blackjack', DECKS = 6, START = 1000, MIN = 10;
+  const SUITS = [['♠', 0], ['♥', 1], ['♦', 1], ['♣', 0]], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const NAMES = {stand: '停牌', hit: '要牌', dbl: '加倍'}, BTN = {stand: 'bjStand', hit: 'bjHit', dbl: 'bjDouble'};
+  let shoe = [], dealer = [], me = [], stake = 0, phase = 'bet', busy = false, msg = '', store, log = [];
+  const $ = id => document.getElementById(id);
+
+  // 音效用 Web Audio 现场合成：发牌是一段带通噪声的「唰」，结算是几声三角波
+  const Snd = (() => {
+    let ac;
+    const ctx = () => { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; };
+    function card() {
+      const a = ctx(), len = Math.round(a.sampleRate * .08), b = a.createBuffer(1, len, a.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+      const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+      f.type = 'bandpass'; f.frequency.value = 2200 + Math.random() * 600; f.Q.value = .8; g.gain.value = .5;
+      s.buffer = b; s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+    }
+    function tone(seq) {
+      const a = ctx();
+      seq.forEach(([hz, t]) => {
+        const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + t;
+        o.type = 'triangle'; o.frequency.value = hz;
+        g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.25, t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, t0 + .35);
+        o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + .4);
+      });
+    }
+    return {card, w: () => tone([[784, 0], [988, .1], [1175, .2]]), l: () => tone([[392, 0], [330, .15]]), p: () => tone([[587, 0]])};
+  })();
+
+  function load() {
+    try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { store = {}; }
+    store = Object.assign({bank: START, bet: MIN, w: 0, l: 0, p: 0, sfx: true, tip: true}, store);
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(store)); }
+  function shuffle() {
+    shoe = [];
+    for (let k = 0; k < DECKS; k++) for (const [s, red] of SUITS) for (const r of RANKS) shoe.push({r, s, red});
+    for (let i = shoe.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [shoe[i], shoe[j]] = [shoe[j], shoe[i]]; }
+  }
+  // A 先按 11 算，超过 21 再逐张改回 1；还有 A 按 11 算时是「软」点数
+  function total(h) {
+    let t = 0, aces = 0;
+    for (const c of h) { if (c.r === 'A') { t += 11; aces++; } else t += 'JQK'.includes(c.r) ? 10 : +c.r; }
+    while (t > 21 && aces) { t -= 10; aces--; }
+    return {t, soft: aces > 0};
+  }
+  const isBJ = h => h.length === 2 && total(h).t === 21;
+  function give(h) { h.push(shoe.pop()); if (store.sfx) Snd.card(); }
+
+  // 牌点：A 记 1，J、Q、K 记 10。本人看不见的牌（牌靴加上庄家暗牌）就是概率的来源
+  const val = c => c.r === 'A' ? 1 : 'JQK'.includes(c.r) ? 10 : +c.r;
+  const unseen = () => phase === 'play' && dealer[1] ? [...shoe, dealer[1]] : shoe;
+  const soft = (t, ace) => ace && t + 10 <= 21 ? t + 10 : t;
+
+  /* 走法期望：按看不见的牌里各点数的占比当出牌概率（放回抽取近似，一局只抽几张，6 副牌下误差可忽略），
+     先递推庄家最终点数的分布，再算停牌、要牌（之后每一步都取最优）、加倍的期望，单位是「注」。
+     庄家明牌是 A 或 10 时，没当场翻出黑杰克就说明暗牌不是凑成 21 的那张，按此条件化。 */
+  function advise() {
+    const p = Array(11).fill(0), cards = unseen();
+    cards.forEach(c => p[val(c)]++);
+    for (let v = 1; v <= 10; v++) p[v] /= cards.length;
+    const up = val(dealer[0]), dm = {}, hm = {};
+    // 庄家从（硬点数，有无 A）出发的终局分布：下标 0 至 4 是 17 至 21 点，5 是爆牌
+    function dealerFrom(t, ace) {
+      const k = t * 2 + ace;
+      if (dm[k]) return dm[k];
+      const r = Array(6).fill(0), b = soft(t, ace);
+      if (t > 21) r[5] = 1;
+      else if (b >= 17) r[b - 17] = 1;
+      else for (let v = 1; v <= 10; v++) { const s = dealerFrom(t + v, ace || v === 1 ? 1 : 0); for (let i = 0; i < 6; i++) r[i] += p[v] * s[i]; }
+      return dm[k] = r;
+    }
+    const D = Array(6).fill(0);
+    let w = 0;
+    for (let v = 1; v <= 10; v++) {
+      if ((up === 1 && v === 10) || (up === 10 && v === 1)) continue;
+      const s = dealerFrom(up + v, up === 1 || v === 1 ? 1 : 0);
+      w += p[v]; for (let i = 0; i < 6; i++) D[i] += p[v] * s[i];
+    }
+    for (let i = 0; i < 6; i++) D[i] /= w;
+    const standEV = pt => { let e = D[5]; for (let i = 0; i < 5; i++) e += Math.sign(pt - 17 - i) * D[i]; return e; };
+    function hitEV(t, ace) {
+      const k = t * 2 + ace;
+      if (k in hm) return hm[k];
+      let e = 0;
+      for (let v = 1; v <= 10; v++) {
+        const nt = t + v, na = ace || v === 1 ? 1 : 0, b = soft(nt, na);
+        // 到 21 点自动停牌，不再要
+        e += p[v] * (nt > 21 ? -1 : b === 21 ? standEV(21) : Math.max(standEV(b), hitEV(nt, na)));
+      }
+      return hm[k] = e;
+    }
+    const t = me.reduce((a, c) => a + val(c), 0), ace = me.some(c => c.r === 'A') ? 1 : 0;
+    const ev = {stand: standEV(soft(t, ace)), hit: hitEV(t, ace)};
+    if (me.length === 2 && store.bank >= stake) {
+      let e = 0;
+      for (let v = 1; v <= 10; v++) { const nt = t + v; e += p[v] * (nt > 21 ? -1 : standEV(soft(nt, ace || v === 1 ? 1 : 0))); }
+      ev.dbl = 2 * e;
+    }
+    ev.best = Object.keys(NAMES).filter(a => a in ev).reduce((a, b) => ev[b] > ev[a] ? b : a);
+    return ev;
+  }
+  // Hi-Lo 记牌：2 至 6 记 +1，10 和 A 记 -1。整靴合计为 0，所以已亮出的牌的累计等于看不见的牌合计取反；真数是累计除以剩余副数
+  function count() {
+    const cards = unseen();
+    const rc = -cards.reduce((a, c) => { const v = val(c); return a + (v >= 2 && v <= 6 ? 1 : v === 10 || v === 1 ? -1 : 0); }, 0);
+    return {left: cards.length, tc: rc / (cards.length / 52)};
+  }
+  // 记下本人每一步的选择和当时的最优走法，结算后复盘
+  function note(a) { const ev = advise(); log.push({a, best: ev.best, gap: ev[ev.best] - ev[a], at: label(me)}); }
+
+  function deal() {
+    if (busy || phase === 'play' || phase === 'dealer') return;
+    if (store.bank < store.bet) { msg = '筹码不够这一注，换小一点'; return render(); }
+    if (shoe.length < DECKS * 13) shuffle();
+    store.bank -= store.bet; stake = store.bet; save();
+    dealer = []; me = []; log = []; phase = 'play'; busy = true;
+    $('bjDealer').dataset.n = $('bjMe').dataset.n = 0;
+    render();
+    // 依次发给本人、庄家、本人、庄家；庄家第二张是暗牌
+    [me, dealer, me, dealer].forEach((h, k) => setTimeout(() => {
+      give(h); render();
+      if (k === 3) { busy = false; isBJ(me) || isBJ(dealer) ? settle() : render(); }
+    }, k * 260));
+  }
+  function hit() {
+    if (busy || phase !== 'play') return;
+    note('hit'); give(me);
+    const t = total(me).t;
+    if (t > 21) settle(); else if (t === 21) dealerTurn(); else render();
+  }
+  function dbl() {
+    if (busy || phase !== 'play' || me.length !== 2 || store.bank < stake) return;
+    note('dbl'); store.bank -= stake; stake *= 2; save();
+    give(me);
+    total(me).t > 21 ? settle() : dealerTurn();
+  }
+  function stand() {
+    if (busy || phase !== 'play') return;
+    note('stand'); dealerTurn();
+  }
+  function dealerTurn() {
+    phase = 'dealer'; busy = true; render();
+    const step = () => {
+      if (total(dealer).t < 17) { give(dealer); render(); setTimeout(step, 480); }
+      else { busy = false; settle(); }
+    };
+    setTimeout(step, 480);
+  }
+  function settle() {
+    phase = 'over';
+    const p = total(me).t, d = total(dealer).t, pb = isBJ(me), db = isBJ(dealer);
+    let pay = 0, kind;
+    if (p > 21) { kind = 'l'; msg = `爆牌（${p} 点），输 ${stake}`; }
+    else if (pb && db) { kind = 'p'; pay = stake; msg = '双方都是黑杰克，平局退注'; }
+    else if (pb) { kind = 'w'; pay = stake * 2.5; msg = `<b>黑杰克</b>，赢 ${stake * 1.5}`; }
+    else if (db) { kind = 'l'; msg = `庄家黑杰克，输 ${stake}`; }
+    else if (d > 21) { kind = 'w'; pay = stake * 2; msg = `<b>庄家爆牌</b>（${d} 点），赢 ${stake}`; }
+    else if (p > d) { kind = 'w'; pay = stake * 2; msg = `<b>${p} 比 ${d}</b>，赢 ${stake}`; }
+    else if (p < d) { kind = 'l'; msg = `${p} 比 ${d}，输 ${stake}`; }
+    else { kind = 'p'; pay = stake; msg = `都是 ${p} 点，平局退注`; }
+    store.bank += pay; store[kind]++;
+    if (store.bank < MIN) { store.bank = START; msg += '；筹码输光，已补回 1000'; }
+    save();
+    if (store.sfx) Snd[kind]();
+    render();
+  }
+
+  function cardHTML(c, back) {
+    if (back) return '<div class="pcard back"></div>';
+    return `<div class="pcard${c.red ? ' red' : ''}"><span class="tl">${c.r}<br>${c.s}</span><span class="mid">${c.s}</span><span class="br">${c.r}<br>${c.s}</span></div>`;
+  }
+  // 只给新发的牌加入场动画，已在桌上的牌不再跳一次
+  function paint(el, h, hide) {
+    const old = +(el.dataset.n || 0);
+    el.innerHTML = h.map((c, i) => cardHTML(c, hide && i === 1)).join('');
+    [...el.children].forEach((n, i) => { if (i >= old) n.classList.add('in'); });
+    el.dataset.n = h.length;
+  }
+  function label(h) { const {t, soft} = total(h); return soft && t < 21 ? `软 ${t}` : String(t); }
+  function render() {
+    const hide = phase === 'play';
+    paint($('bjDealer'), dealer, hide); paint($('bjMe'), me, false);
+    $('bjDealerT').textContent = !dealer.length ? '' : hide ? `${label(dealer.slice(0, 1))} + ?` : label(dealer);
+    $('bjMeT').textContent = me.length ? label(me) : '';
+    $('bjMsg').innerHTML = phase === 'bet' ? (msg || '选好下注，点发牌')
+      : phase === 'play' ? (busy ? '发牌中……' : '要牌还是停牌？')
+      : phase === 'dealer' ? '庄家补牌……' : msg;
+    const playing = phase === 'play';
+    $('bjDeal').hidden = playing || phase === 'dealer';
+    $('bjDeal').textContent = phase === 'over' ? '再来一局' : '发牌';
+    $('bjHit').hidden = $('bjStand').hidden = !playing;
+    $('bjDouble').hidden = !playing || me.length !== 2 || store.bank < stake;
+    $('bjBank').textContent = store.bank;
+    $('bjScore').textContent = `战绩 ${store.w} 胜 ${store.l} 负${store.p ? ` ${store.p} 平` : ''}`;
+    document.querySelectorAll('#bjBet button').forEach(b => b.classList.toggle('on', +b.dataset.v === store.bet));
+    document.querySelectorAll('#bjOpt button').forEach(b => b.classList.toggle('on', !!store[b.dataset.v]));
+    tip();
+  }
+  const pct = e => `${e >= 0 ? '+' : '-'}${Math.abs(e * 100).toFixed(1)}%`;
+  function tip() {
+    let html = '', best = null;
+    if (store.tip && phase === 'play' && !busy && me.length >= 2) {
+      const ev = advise(); best = ev.best;
+      html = `建议<b>${NAMES[best]}</b>　` + Object.keys(NAMES).filter(a => a in ev)
+        .map(a => `<span class="ev${a === best ? ' best' : ''}">${NAMES[a]} ${pct(ev[a])}</span>`).join('')
+        + '<br><small>每注期望盈亏，按牌靴里剩下的牌算</small>';
+    } else if (store.tip && (phase === 'bet' || phase === 'over')) {
+      const miss = log.filter(x => x.gap > .005);
+      if (phase === 'over' && log.length)
+        html = miss.length ? '复盘：' + miss.map(x => `${x.at} 点时你选了${NAMES[x.a]}，最优是<b>${NAMES[x.best]}</b>（每注期望少 ${(x.gap * 100).toFixed(1)}%）`).join('；')
+          : '复盘：这一局每一步都是最优走法';
+      const {left, tc} = count(), t = Math.abs(tc) < .05 ? '0' : (tc > 0 ? '+' : '-') + Math.abs(tc).toFixed(1);
+      html += (html ? '<br>' : '') + `牌靴剩 ${left} 张，真数 ${t}：`
+        + (tc >= 2 ? '<b>大牌偏多，对你有利，可以押大</b>' : tc <= -1 ? '小牌偏多，对庄家有利，押最小' : '牌面中性，押小注');
+    }
+    $('bjTip').innerHTML = html;
+    Object.entries(BTN).forEach(([a, id]) => $(id).classList.toggle('best', a === best));
+  }
+  function open() { load(); if (!shoe.length) shuffle(); $('bjMask').classList.add('on'); render(); }
+  function close() { $('bjMask').classList.remove('on'); }
+  document.querySelectorAll('#bjBet button').forEach(b => b.onclick = () => {
+    if (phase === 'play' || phase === 'dealer') return;
+    store.bet = +b.dataset.v; msg = ''; if (phase === 'over') phase = 'bet'; save(); render();
+  });
+  document.querySelectorAll('#bjOpt button').forEach(b => b.onclick = () => { store[b.dataset.v] = !store[b.dataset.v]; save(); render(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  return {open, close, deal, hit, stand, dbl};
+})();
+
+/* 番茄钟：专注、短休、长休交替。计时按结束时刻算，刷新页面或窗口在后台都不走偏；状态、设置和记录存本机浏览器。
+   专注段走完才记一个番茄，跳过、重来、中途切换都不记。 */
+const Pomodoro = (() => {
+  const TITLE = document.title, KEY = 'tianshu.pomodoro', C = 2 * Math.PI * 40, CM = 2 * Math.PI * 7.5, MIN = 60000;
+  const NAMES = {focus: '专注', short: '短休', long: '长休'};
+  const DEF = {focus: 25, short: 5, long: 15, every: 4, goal: 8, autoBreak: true, autoFocus: false, sound: true, notify: false};
+  const $ = id => document.getElementById(id);
+  let st, actx;
+  const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  const hm = ts => { const d = bj(new Date(ts)); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const dayOf = ts => ymd(bj(new Date(ts)));
+  const isOpen = () => $('pomoMask').classList.contains('on');
+  const left = () => st.running ? st.endAt - Date.now() : st.remain;
+  const active = () => st.running || st.remain < st.total;
+
+  function read() {
+    let s; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { s = {}; }
+    const o = {phase: 'focus', running: false, endAt: 0, remain: 0, total: 0, startAt: 0, round: 0, task: '', log: [], ...s};
+    o.set = {...DEF, ...s.set};
+    if (!o.total) { o.total = o.remain = o.set[o.phase] * MIN; }
+    return o;
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(st)); }
+  function setPhase(p) { st.phase = p; st.total = st.remain = st.set[p] * MIN; st.running = false; st.endAt = st.startAt = 0; }
+  function run() { st.startAt ||= Date.now(); st.endAt = Date.now() + st.remain; st.running = true; }
+  const todayLog = () => { const t = ymd(bj()); return st.log.filter(r => dayOf(r.e) === t); };
+
+  function unlock() { try { actx ||= new AudioContext(); if (actx.state === 'suspended') actx.resume(); } catch {} }
+  // 钟声：专注结束三音上行，休息结束三音下行；每个音叠一个泛音，听着像铃
+  function chime(up) {
+    if (!st.set.sound || !actx) return;
+    const notes = up ? [659, 880, 1175] : [1175, 880, 659];
+    notes.forEach((f, i) => [[f, .22], [f * 2.76, .04]].forEach(([hz, vol]) => {
+      const t = actx.currentTime + i * .26, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = hz;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + 1.8);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 1.9);
+    }));
+  }
+  function notify(title, body) {
+    if (!st.set.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+    try { const n = new Notification(title, {body, tag: 'tianshu-pomodoro'}); n.onclick = () => { window.focus(); open(); n.close(); }; } catch {}
+  }
+
+  function finish() {
+    // 多个标签页同开时只让一个记账：别的页已经处理过这一段，就照它的结果
+    const fresh = read();
+    if (!fresh.running || fresh.endAt !== st.endAt) { st = fresh; return paint(); }
+    const was = st.phase, end = st.endAt, late = Date.now() - end > MIN;
+    let msg;
+    if (was === 'focus') {
+      const task = st.task.trim();
+      st.log.push({s: st.startAt || end - st.total, e: end, m: Math.round(st.total / MIN), t: task});
+      const cut = Date.now() - 400 * 864e5; st.log = st.log.filter(r => r.e > cut);
+      st.round = st.round % st.set.every + 1;
+      const n = todayLog().length;
+      msg = `完成一个番茄，今日第 ${n} 个${n === st.set.goal ? '，今日目标达成' : ''}`;
+      if (n === st.set.goal && !late) { Sky.shower(); Deep.shower(); }
+      if (!late) notify('一个番茄完成', `${task ? task + '。' : ''}休息一下，起身走走。`);
+    } else {
+      if (was === 'long') st.round = 0;
+      msg = '休息结束，回来专注';
+      if (!late) notify('休息结束', '开始下一个番茄吧。');
+    }
+    const next = was === 'focus' ? (st.round >= st.set.every ? 'long' : 'short') : 'focus';
+    setPhase(next);
+    // 页面关着时到点的，回来不再自动接着走
+    if (!late && (next === 'focus' ? st.set.autoFocus : st.set.autoBreak)) run();
+    save();
+    if (!late) chime(was === 'focus');
+    toast(msg); stats(); paint();
+  }
+
+  function paint() {
+    const ms = left(), p = st.phase, on = active(), done = st.total ? Math.min(1, 1 - ms / st.total) : 0;
+    const btn = $('pomoBtn'), box = $('pomoBox');
+    btn.dataset.phase = box.dataset.phase = p;
+    btn.classList.toggle('on', on); btn.classList.toggle('paused', on && !st.running);
+    $('pomoBtnT').textContent = mmss(ms);
+    $('pomoMini').style.strokeDashoffset = (CM * (1 - done)).toFixed(2);
+    document.title = on ? `${st.running ? '' : '暂停 '}${mmss(ms)} ${NAMES[p]} · ${TITLE}` : TITLE;
+    if (!isOpen()) return;
+    box.classList.toggle('paused', on && !st.running);
+    $('pomoT').textContent = mmss(ms); $('pomoPh').textContent = NAMES[p];
+    const n = todayLog().length;
+    $('pomoSub').textContent = st.running ? (p === 'focus' ? `今日第 ${n + 1} 个番茄` : '起身走走，看看远处') : on ? '已暂停' : '按空格开始';
+    $('pomoArc').style.strokeDashoffset = (C * done).toFixed(2);
+    const a = (1 - done) * 2 * Math.PI;
+    $('pomoTip').setAttribute('cx', (40 * Math.sin(a)).toFixed(2)); $('pomoTip').setAttribute('cy', (-40 * Math.cos(a)).toFixed(2));
+    $('pomoGo').textContent = st.running ? '暂停' : on ? '继续' : '开始';
+    document.querySelectorAll('#pomoPhase button').forEach(b => b.classList.toggle('on', b.dataset.v === p));
+    const k = p === 'long' ? st.set.every : Math.min(st.round, st.set.every);
+    $('pomoBeads').innerHTML = Array.from({length: st.set.every}, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('') + '<span>满后长休</span>';
+  }
+
+  function stats() {
+    if (!isOpen()) return;
+    const t = todayLog(), mins = t.reduce((s, r) => s + r.m, 0), days = {};
+    st.log.forEach(r => { const d = dayOf(r.e); days[d] = (days[d] || 0) + 1; });
+    $('pomoK1').innerHTML = `${t.length}<small> / ${st.set.goal}</small>`;
+    $('pomoK2').textContent = mins >= 60 ? `${Math.floor(mins / 60)}时${mins % 60}分` : `${mins}分`;
+    // 连续天数：今天还没做的，从昨天往回数，不让早上一打开就断档
+    let streak = 0; const d = bj();
+    if (!days[ymd(d)]) d.setDate(d.getDate() - 1);
+    while (days[ymd(d)]) { streak++; d.setDate(d.getDate() - 1); }
+    $('pomoK3').textContent = streak;
+    const week = Array.from({length: 7}, (_, i) => { const x = bj(); x.setDate(x.getDate() - 6 + i); return x; });
+    const max = Math.max(st.set.goal, ...week.map(x => days[ymd(x)] || 0));
+    $('pomoWeek').innerHTML = week.map((x, i) => { const c = days[ymd(x)] || 0;
+      return `<div class="${i === 6 ? 'today' : ''}" title="${ymd(x)}：${c} 个"><em>${c || ''}</em><i style="height:${(c / max * 70).toFixed(1)}%"></i>${i === 6 ? '今' : '日一二三四五六'[x.getDay()]}</div>`; }).join('');
+    $('pomoLog').innerHTML = t.length ? t.map(r => `<li><time>${hm(r.s)}-${hm(r.e)}</time><span>${esc(r.t || '未填写')}</span><em>${r.m}分</em><button data-e="${r.e}" title="删除这条">×</button></li>`).reverse().join('')
+      : '<li class="empty">今天还没有完成的番茄</li>';
+    $('pomoTasks').innerHTML = [...new Set(st.log.map(r => r.t).filter(Boolean).reverse())].slice(0, 12).map(x => `<option value="${esc(x)}">`).join('');
+    document.querySelectorAll('.pset [data-k]').forEach(el => el.type === 'checkbox' ? el.checked = st.set[el.dataset.k] : el.value = st.set[el.dataset.k]);
+    if (!('Notification' in window)) $('psNotify').disabled = true;
+  }
+
+  function toggle() {
+    unlock();
+    if (st.running) { st.remain = st.endAt - Date.now(); st.running = false; } else run();
+    save(); paint();
+  }
+  function reset() { setPhase(st.phase); save(); paint(); }
+  function go(p) {
+    if (st.phase === 'long') st.round = 0;
+    setPhase(p); save(); paint();
+  }
+  function skip() {
+    if (st.phase === 'focus' && active() && !confirm('这个番茄还没走完，跳过不计入记录。确定跳过吗？')) return;
+    go(st.phase === 'focus' ? (st.round >= st.set.every ? 'long' : 'short') : 'focus');
+  }
+  function addMin(m) {
+    st.total += m * MIN;
+    if (st.running) st.endAt += m * MIN; else st.remain += m * MIN;
+    save(); paint();
+  }
+  function exportLog() {
+    if (!st.log.length) return toast('还没有番茄记录');
+    const q = s => `"${String(s).replace(/"/g, '""')}"`;
+    const rows = st.log.map(r => [dayOf(r.e), hm(r.s), hm(r.e), r.m, q(r.t)].join(','));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF日期,开始,结束,分钟,事项\n' + rows.join('\n')], {type: 'text/csv;charset=utf-8'}));
+    a.download = `番茄钟记录（${ymd(bj())}）.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function open() { $('pomoMask').classList.add('on'); $('pomoTask').value = st.task; stats(); paint(); }
+  function close() { $('pomoMask').classList.remove('on'); }
+
+  $('pomoTicks').innerHTML = Array.from({length: 60}, (_, i) => {
+    const a = i * Math.PI / 30, big = i % 5 === 0, r = big ? 44 : 45.3, f = v => v.toFixed(2);
+    return `<line class="tick${big ? ' big' : ''}" x1="${f(r * Math.sin(a))}" y1="${f(-r * Math.cos(a))}" x2="${f(47.5 * Math.sin(a))}" y2="${f(-47.5 * Math.cos(a))}"/>`;
+  }).join('');
+  document.querySelectorAll('#pomoPhase button').forEach(b => b.onclick = () => {
+    if (b.dataset.v === st.phase) return;
+    if (st.phase === 'focus' && active() && !confirm('这个番茄还没走完，切换会放弃这一段。确定切换吗？')) return;
+    go(b.dataset.v);
+  });
+  $('pomoTask').addEventListener('input', e => { st.task = e.target.value; save(); });
+  $('pomoLog').addEventListener('click', e => {
+    const b = e.target.closest('button[data-e]'); if (!b) return;
+    st.log = st.log.filter(r => String(r.e) !== b.dataset.e); save(); stats(); paint();
+  });
+  document.querySelectorAll('.pset [data-k]').forEach(el => el.onchange = async () => {
+    const k = el.dataset.k;
+    if (el.type === 'checkbox') {
+      st.set[k] = el.checked;
+      if (k === 'notify' && el.checked && Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') {
+        st.set.notify = el.checked = false; toast('浏览器没有允许通知，可在地址栏左侧的网站设置里打开');
+      }
+    } else {
+      const v = Math.round(Math.min(+el.max, Math.max(+el.min, +el.value || DEF[k])));
+      st.set[k] = el.value = v;
+      if (k === st.phase && !active()) setPhase(k);
+    }
+    save(); stats(); paint();
+  });
+  document.addEventListener('keydown', e => {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') close();
+    else if (e.code === 'Space' && !e.target.closest('input, textarea, select, button')) { e.preventDefault(); toggle(); }
+  });
+  document.addEventListener('pointerdown', unlock, {once: true});
+  window.addEventListener('storage', e => { if (e.key === KEY) { st = read(); stats(); paint(); } });
+  setInterval(() => { if (st.running && left() <= 0) finish(); else if (st.running || isOpen()) paint(); }, 500);
+
+  st = read();
+  if (st.running && left() <= 0) finish(); else paint();
+  return {open, close, toggle, reset, skip, addMin, exportLog};
+})();
+
+/* 护眼：20-20-20 用眼提醒、暖光滤镜、追光眼球操。按结束时刻计时，设置与记录存本机浏览器 */
+const EyeCare = (() => {
+  const KEY = 'tianshu.eyecare', MIN = 60000, C = 2 * Math.PI * 44;
+  const DEF = {on: true, every: 20, secs: 20, sound: true, notify: false, warm: false, warmLv: 18};
+  const $ = id => document.getElementById(id);
+  let st, actx, restEnd = 0, restTotal = 0, notified = false, game = null;
+  const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  const isOpen = () => $('eyeMask').classList.contains('on');
+  const today = () => st.day === ymd(bj()) ? st.done : 0;
+
+  function read() {
+    let s; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { s = {}; }
+    return {nextAt: 0, day: '', done: 0, best: null, ...s, set: {...DEF, ...s.set}};
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(st)); }
+  function later(min = st.set.every) { st.nextAt = Date.now() + min * MIN; notified = false; save(); }
+  function bump() { const d = ymd(bj()); if (st.day !== d) { st.day = d; st.done = 0; } st.done++; }
+  function pomoResting() { try { const p = JSON.parse(localStorage.getItem('tianshu.pomodoro')); return !!(p && p.running && p.phase !== 'focus'); } catch { return false; } }
+
+  function unlock() { try { actx ||= new AudioContext(); if (actx.state === 'suspended') actx.resume(); } catch {} }
+  function tone(notes, gap = .32, vol = .12) {
+    if (!st.set.sound || !actx) return;
+    notes.forEach((f, i) => {
+      const t = actx.currentTime + i * gap, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + 1.4);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 1.5);
+    });
+  }
+  function notify() {
+    if (!st.set.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+    try { const n = new Notification('该看看远处了', {body: `已用眼 ${st.set.every} 分钟，望向 6 米外 ${st.set.secs} 秒。`, tag: 'tianshu-eyecare'}); n.onclick = () => { window.focus(); n.close(); }; } catch {}
+  }
+
+  function tick() {
+    const now = Date.now();
+    if (restEnd) { if (now >= restEnd) endRest(true); else paintRest(); return paint(); }
+    if (!st.set.on || game) return paint();
+    if (pomoResting()) { const t = now + st.set.every * MIN; if (Math.abs(st.nextAt - t) > 5000) { st.nextAt = t; notified = false; save(); } return paint(); }
+    if (now < st.nextAt) return paint();
+    // 超过一个间隔没处理（页面关着、电脑睡眠），当作已经离开过屏幕，重新计时
+    if (now - st.nextAt > st.set.every * MIN) { later(); return paint(); }
+    if (document.hidden) { if (!notified) { notified = true; tone([523, 659]); notify(); } return paint(); }
+    startRest();
+  }
+  function startRest(secs = st.set.secs) {
+    if (game) return;
+    close();
+    if (!notified) tone([523, 659]);
+    notified = true; restTotal = secs * 1000; restEnd = Date.now() + restTotal;
+    $('eyeRest').classList.add('on'); paintRest(); paint();
+  }
+  function paintRest() {
+    const ms = Math.max(0, restEnd - Date.now());
+    $('eyeRestT').textContent = Math.ceil(ms / 1000);
+    $('eyeArc').style.strokeDashoffset = (C * (1 - ms / restTotal)).toFixed(2);
+  }
+  function endRest(full) {
+    restEnd = 0; $('eyeRest').classList.remove('on');
+    if (full) { bump(); tone([659, 523]); toast(`眼睛歇好了，今日第 ${st.done} 次`); }
+    later(); paint();
+  }
+
+  function paint() {
+    const btn = $('eyeBtn'), on = st.set.on, left = st.nextAt - Date.now();
+    btn.classList.toggle('off', !on);
+    btn.classList.toggle('soon', on && !restEnd && left > 0 && left <= 5 * MIN);
+    btn.classList.toggle('due', on && !restEnd && left <= 0);
+    $('eyeBtnT').textContent = mmss(left);
+    btn.title = on ? `护眼：${left > 0 ? mmss(left) + ' 后提醒看远处' : '该看看远处了'}，今日已休息 ${today()} 次` : '护眼：用眼提醒已关闭';
+    $('eyeWarm').style.opacity = st.set.warm ? (st.set.warmLv / 100).toFixed(2) : 0;
+    if (!isOpen()) return;
+    $('eyeNext').textContent = on ? mmss(left) : '--:--';
+    $('eyeNote').textContent = on ? (pomoResting() ? '番茄钟休息中，已顺延' : `后提醒 · 今日已休息 ${today()} 次`) : '提醒已关闭';
+    const b = st.best;
+    $('eyeBest').textContent = b ? `最佳：命中 ${b.h}/${b.n}${b.m ? `，误按 ${b.m} 次` : ''}` : '还没玩过';
+  }
+  function fill() {
+    document.querySelectorAll('.eyecare [data-k]').forEach(el => el.type === 'checkbox' ? el.checked = st.set[el.dataset.k] : el.value = st.set[el.dataset.k]);
+    if (!('Notification' in window)) $('esNotify').disabled = true;
+  }
+
+  /* 追光：光点按段移动，段间平滑过渡；随机变金，按空格或点击算命中 */
+  const P = 4.8, W2 = 2 * Math.PI;
+  const SEGS = [
+    {name: '准备', d: 3, quiet: true, tip: '头保持不动，眼睛跟着光点；光点变金时按空格或点鼠标', f: () => [0, 0]},
+    {name: '左右', d: 9.6, f: t => [Math.sin(t * W2 / P), 0]},
+    {name: '上下', d: 9.6, f: t => [0, Math.sin(t * W2 / P)]},
+    {name: '斜线', d: 9.6, f: t => { const s = Math.sin(t * W2 / P); return t < P ? [s, s] : [s, -s]; }},
+    {name: '画圈', d: 12, f: t => { const a = (t < 6 ? 1 : -1) * t * W2 / 6; return [Math.sin(a), -Math.cos(a)]; }},
+    {name: '漂游', d: 12, f: t => [Math.sin(t * .9) * .9, Math.sin(t * 1.37 + 1) * .9]},
+    {name: '远近', d: 8, zoom: true, tip: '盯住光点，看它由远到近', f: () => [0, 0]},
+    {name: '闭眼', d: 5, quiet: true, dark: true, f: () => [0, 0]},
+  ];
+  function fit() {
+    const c = $('eyeCv'), dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(c.clientWidth * dpr); c.height = Math.round(c.clientHeight * dpr);
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function play() {
+    unlock(); close(); document.activeElement?.blur();
+    $('eyeGame').classList.add('on'); $('eyeGame').classList.remove('done'); fit();
+    const now = performance.now();
+    game = {t0: now, seg: 0, segT0: now, from: [0, 0], pos: [0, 0], trail: [], hits: 0, flashes: 0, miss: 0, flashAt: now + 4500, flashEnd: 0, hitNow: false, rings: []};
+    requestAnimationFrame(frame);
+  }
+  function hit() {
+    const g = game; if (!g || $('eyeGame').classList.contains('done')) return;
+    const now = performance.now();
+    if (now < g.flashEnd && !g.hitNow) { g.hitNow = true; g.hits++; g.rings.push({p: g.pos.slice(), t: now}); tone([988], 0, .08); }
+    else if (!SEGS[g.seg].quiet) g.miss++;
+  }
+  function frame(now) {
+    const g = game; if (!g || $('eyeGame').classList.contains('done')) return;
+    let s = SEGS[g.seg], t = (now - g.segT0) / 1000;
+    if (t >= s.d) {
+      if (++g.seg >= SEGS.length) return finishGame();
+      g.from = g.pos.slice(); g.segT0 = now; s = SEGS[g.seg]; t = 0;
+    }
+    const c = $('eyeCv'), w = c.clientWidth, h = c.clientHeight, x = c.getContext('2d');
+    const k = Math.min(1, t / .9), e = k * k * (3 - 2 * k), [fx, fy] = s.f(t);
+    g.pos = [g.from[0] + (fx - g.from[0]) * e, g.from[1] + (fy - g.from[1]) * e];
+    const px = w / 2 + g.pos[0] * w * .42, py = h / 2 + g.pos[1] * h * .38;
+    if (!s.quiet && !s.dark && now >= g.flashAt && now >= g.flashEnd) { g.flashes++; g.hitNow = false; g.flashEnd = now + 1000; g.flashAt = now + 2400 + Math.random() * 2400; }
+    const gold = now < g.flashEnd && !g.hitNow;
+    let r = 12;
+    if (s.zoom) r = 6 + 54 * (.5 - .5 * Math.cos(t * W2 / 4));
+
+    x.fillStyle = '#0A1012'; x.fillRect(0, 0, w, h);
+    g.trail.push([px, py]); if (g.trail.length > 14) g.trail.shift();
+    g.trail.forEach(([a, b], i) => { x.fillStyle = `rgba(134,198,190,${(i / 14 * .18).toFixed(3)})`; x.beginPath(); x.arc(a, b, r * (.4 + i / 28), 0, 7); x.fill(); });
+    const col = gold ? '238,200,112' : '134,198,190', glow = x.createRadialGradient(px, py, 0, px, py, r * 3.2);
+    glow.addColorStop(0, `rgba(${col},.95)`); glow.addColorStop(.3, `rgba(${col},.45)`); glow.addColorStop(1, `rgba(${col},0)`);
+    x.fillStyle = glow; x.beginPath(); x.arc(px, py, r * 3.2, 0, 7); x.fill();
+    x.fillStyle = gold ? '#FFF3D2' : '#E6F4F1'; x.beginPath(); x.arc(px, py, r * .55, 0, 7); x.fill();
+    g.rings = g.rings.filter(o => now - o.t < 500);
+    g.rings.forEach(o => { const q = (now - o.t) / 500; x.strokeStyle = `rgba(238,200,112,${(1 - q).toFixed(2)})`; x.lineWidth = 2;
+      x.beginPath(); x.arc(w / 2 + o.p[0] * w * .42, h / 2 + o.p[1] * h * .38, r + 10 + q * 40, 0, 7); x.stroke(); });
+    if (s.dark) {
+      x.fillStyle = `rgba(4,7,8,${Math.min(.94, t / .8).toFixed(2)})`; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#9DB8B1'; x.font = '22px sans-serif'; x.textAlign = 'center';
+      x.fillText(`闭上眼睛，慢慢数到五　${Math.max(1, Math.ceil(s.d - t))}`, w / 2, h / 2);
+    }
+    x.textAlign = 'center'; x.font = '15px sans-serif'; x.fillStyle = 'rgba(157,184,177,.8)';
+    x.fillText(`${s.name}　${g.seg} / ${SEGS.length - 1}　　命中 ${g.hits}`, w / 2, 34);
+    if (s.tip) x.fillText(s.tip, w / 2, h / 2 + 70);
+    requestAnimationFrame(frame);
+  }
+  function finishGame() {
+    const g = game, b = st.best, sc = o => (o.h - o.m) / Math.max(1, o.n), me = {h: g.hits, n: g.flashes, m: g.miss};
+    const best = !b || sc(me) > sc(b);
+    if (best) st.best = me;
+    bump(); later();
+    $('eyeScore').textContent = `命中 ${g.hits}/${g.flashes}${g.miss ? `，误按 ${g.miss} 次` : ''}${best ? '，刷新最佳' : ''}。这一轮算作一次休息，用眼计时已重来。`;
+    $('eyeGame').classList.add('done'); paint();
+  }
+  function quit() { game = null; $('eyeGame').classList.remove('on', 'done'); paint(); }
+
+  function open() { unlock(); fill(); $('eyeMask').classList.add('on'); paint(); }
+  function close() { $('eyeMask').classList.remove('on'); }
+  function rest() { unlock(); startRest(); }
+  function snooze() { restEnd = 0; $('eyeRest').classList.remove('on'); later(5); paint(); toast('5 分钟后再提醒'); }
+  function skip() { endRest(false); }
+
+  document.querySelectorAll('.eyecare [data-k]').forEach(el => el[el.type === 'range' ? 'oninput' : 'onchange'] = async () => {
+    const k = el.dataset.k;
+    if (el.type === 'checkbox') {
+      st.set[k] = el.checked;
+      if (k === 'notify' && el.checked && Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') {
+        st.set.notify = el.checked = false; toast('浏览器没有允许通知，可在地址栏左侧的网站设置里打开');
+      }
+      if (k === 'on' && el.checked) later();
+    } else {
+      const v = Math.round(Math.min(+el.max, Math.max(+el.min, +el.value || DEF[k])));
+      st.set[k] = v; if (el.type !== 'range') el.value = v;
+      if (k === 'every') later();
+    }
+    save(); paint();
+  });
+  $('eyeCv').addEventListener('pointerdown', hit);
+  document.addEventListener('keydown', e => {
+    if (game) {
+      if (e.key === 'Escape') quit();
+      else if (e.code === 'Space') { e.preventDefault(); hit(); }
+    } else if (restEnd && e.key === 'Escape') skip();
+    else if (isOpen() && e.key === 'Escape') close();
+  });
+  document.addEventListener('visibilitychange', tick);
+  document.addEventListener('pointerdown', unlock, {once: true});
+  window.addEventListener('resize', () => { if (game) fit(); });
+  // 另一个标签页完成了休息或改了设置，这里跟着变
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY) return;
+    st = read();
+    if (restEnd && st.nextAt > Date.now()) { restEnd = 0; $('eyeRest').classList.remove('on'); }
+    if (isOpen()) fill();
+    paint();
+  });
+  setInterval(tick, 1000);
+
+  st = read();
+  if (!st.nextAt || Date.now() - st.nextAt > st.set.every * MIN) later();
+  paint();
+  return {open, close, rest, snooze, skip, play, quit};
+})();
+
+/* 坦克大战：守家型坦克射击，FC 风格（256×224 原生分辨率整数倍放大、FC 调色板取色、方波与噪声现场合成音效）。
+   地图、造型、音乐都是原创：每关地图以关卡号作种子生成、左右对称；守住底部的天枢星，消灭 20 辆敌坦克过关。
+   位置单位是像素，地形按 4 像素一格存（52×52），坦克 16×16。速度取 1/8 的倍数，坐标始终是精确的二进制小数 */
+const Tank = (() => {
+  const KEY = 'tianshu.tank', W = 256, H = 224, OX = 16, OY = 8, F = 208, N = 52, STEP = 1000 / 60;
+  const EMPTY = 0, BRICK = 1, STEEL = 2, WATER = 3, BUSH = 4;
+  const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3, DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+  const GRAY = '#7C7C7C', RED = '#F83800', WHITE = '#FCFCFC', GOLD = '#F8B800';
+  const BASE = {x: 96, y: 192}, SPAWNS = [[96, 0], [192, 0], [0, 0]], HOME = [64, 192];
+  const TYPES = {basic: {speed: .5, bspeed: 2.5, hp: 1, pts: 100}, fast: {speed: 1.25, bspeed: 3, hp: 1, pts: 200},
+    power: {speed: .75, bspeed: 5, hp: 1, pts: 300}, armor: {speed: .5, bspeed: 3, hp: 4, pts: 400}};
+  const ORDER = ['basic', 'fast', 'power', 'armor'], BONUS = ['star', 'shield', 'fort', 'bomb', 'clock', 'life', 'fire'];
+  const BONUS_NAME = {star: '火力升级', shield: '护盾 10 秒', fort: '基地加固 15 秒', bomb: '全屏炸弹', clock: '敌军定住 10 秒', life: '加一条命', fire: '火焰弹，能烧草'};
+  const PAL = {player: ['#503000', '#AC7C00', GOLD, '#FCE0A8'], silver: ['#3C3C3C', GRAY, '#BCBCBC', WHITE], red: ['#5C0000', '#A81000', RED, '#FCA044'],
+    a4: ['#003800', '#007800', '#00B800', '#B8F818'], a3: ['#4C0050', '#940084', '#D800CC', '#F878F8'], a2: ['#001C78', '#0058F8', '#6888FC', '#B8B8F8']};
+  const $ = id => document.getElementById(id);
+  const cv = $('tkCv'), ctx = cv.getContext('2d');
+  let store, g = null, opened = false, raf = 0, last = 0, acc = 0, tick = 0, sel = 1, held = [], fireHeld = false, fireTap = 0, msg = '';
+  const pad = {dir: -1, fire: false, start: false};
+
+  const overlap = (ax, ay, aw, ah, bx, by, bw, bh) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+  const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const hash = (a, b, s) => { let h = a * 374761393 + b * 668265263 + s * 1442695041 | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+
+  /* ---------- 像素素材：全部用代码逐点画出，开局前预渲染 ---------- */
+  const mk = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const k = c.getContext('2d'); k.imageSmoothingEnabled = false; fn(k); return c; };
+  const px = (k, col, X, Y, w = 1, h = 1) => { k.fillStyle = col; k.fillRect(X, Y, w, h); };
+  const pat = (k, rows, cols, ox = 0, oy = 0, sc = 1) => rows.forEach((row, j) => [...row].forEach((ch, i) => { if (cols[ch]) px(k, cols[ch], ox + i * sc, oy + j * sc, sc, sc); }));
+
+  const BRK = mk(8, 8, k => { px(k, GRAY, 0, 0, 8, 8);
+    for (const [bx, by, bw] of [[0, 0, 7], [0, 4, 3], [4, 4, 4]]) { px(k, '#A81000', bx, by, bw, 3); px(k, '#E45C10', bx, by, bw, 1); } });
+  const STL = mk(8, 8, k => { px(k, GRAY, 0, 0, 8, 8); px(k, WHITE, 0, 0, 7, 7); px(k, '#BCBCBC', 1, 1, 6, 6); px(k, WHITE, 3, 3, 2, 2); });
+  const WAT = [0, 1].map(f => mk(8, 8, k => { px(k, '#0058F8', 0, 0, 8, 8);
+    for (const [wx, wy] of [[1, 2], [5, 6]]) for (let i = 0; i < 3; i++) px(k, i === 1 ? '#A4E4FC' : '#3CBCFC', (wx + i + f * 3) % 8, wy - (i === 1)); }));
+  const BSH = mk(8, 8, k => pat(k, ['.mmd.mm.', 'mllmdmlm', 'mmlmmmmd', 'dmmdmlm.', '.dmlmmmd', 'mmmmdmlm', 'mlmd.mmm', 'dmd.dmd.'], {d: '#005800', m: '#00A800', l: '#B8F818'}));
+
+  // 朝上的坦克造型，其余三个方向旋转得到。0 至 3 对应调色板由深到浅，'.' 透明，T 是履带（按帧滚动）。
+  // 光从左上来。车身取暗色、炮塔取中间色并勾黑边、炮管取亮色，三层才分得开
+  const SHAPES = {
+    player: ['......3332......', 'TTTT...32...TTTT', 'TTTT...32...TTTT', 'TTTT22232220TTTT', 'TTTT21132110TTTT', 'TTTT21032010TTTT', 'TTTT20233200TTTT', 'TTTT20232200TTTT',
+      'TTTT20222200TTTT', 'TTTT20222100TTTT', 'TTTT21000010TTTT', 'TTTT21111110TTTT', 'TTTT21212120TTTT', 'TTTT10000000TTTT', 'TTTT........TTTT', '................'],
+    basic: ['................', 'TTTT...32...TTTT', 'TTTT...32...TTTT', 'TTTT22232220TTTT', 'TTTT21132110TTTT', 'TTTT21132110TTTT', 'TTTT21032010TTTT', 'TTTT20232200TTTT',
+      'TTTT20222200TTTT', 'TTTT21000010TTTT', 'TTTT21111110TTTT', 'TTTT21212120TTTT', 'TTTT21111110TTTT', 'TTTT10000000TTTT', 'TTTT........TTTT', '................'],
+    fast: ['.......32.......', 'TTTT...32...TTTT', 'TTTT...32...TTTT', 'TTTT.223220.TTTT', 'TTTT21132110TTTT', 'TTTT21132110TTTT', 'TTTT21132110TTTT', 'TTTT21032010TTTT',
+      'TTTT20333200TTTT', 'TTTT20222100TTTT', 'TTTT21000010TTTT', 'TTTT21212120TTTT', 'TTTT21111110TTTT', 'TTTT10000000TTTT', 'TTTT........TTTT', '................'],
+    power: ['.....32..32.....', 'TTTT.32..32.TTTT', 'TTTT.32..32.TTTT', 'TTTT23222320TTTT', 'TTTT23211320TTTT', 'TTTT20000000TTTT', 'TTTT20333300TTTT', 'TTTT20322200TTTT',
+      'TTTT20322200TTTT', 'TTTT20222200TTTT', 'TTTT20000000TTTT', 'TTTT21212120TTTT', 'TTTT21111110TTTT', 'TTTT10000000TTTT', 'TTTT........TTTT', '................'],
+    armor: ['.......31.......', 'TTT....31....TTT', 'TTT...1311...TTT', 'TTT3331311331TTT', 'TTT3211311121TTT', 'TTT3133333211TTT', 'TTT3133222211TTT', 'TTT3132222211TTT',
+      'TTT3132222211TTT', 'TTT3122222111TTT', 'TTT3112222111TTT', 'TTT3211111121TTT', 'TTT3212121221TTT', 'TTT3222222221TTT', 'TTT1111111111TTT', '................'],
+  };
+  function tankUp(kind, pal, f) {
+    return mk(16, 16, k => SHAPES[kind].forEach((row, y) => [...row].forEach((ch, x) => {
+      let c = ch;
+      if (ch === 'T') {
+        // 履带：每 4 行一节，节缝最暗、节的上沿提亮；外侧圆角，靠车身一侧压暗。整体压低一档，让车身和炮塔跳出来
+        const outer = x === 0 || x === 15, inner = x < 8 ? row[x + 1] !== 'T' : row[x - 1] !== 'T', ph = (y + f * 2) % 4;
+        if (outer && (y === 1 || y === 14)) return;
+        c = ph === 0 || inner ? '0' : ph === 1 ? '2' : '1';
+      }
+      if (c !== '.') px(k, pal[+c], x, y);
+    })));
+  }
+  const cache = new Map();
+  function sprite(kind, pal, f, dir) {
+    const key = kind + pal + f + dir;
+    let c = cache.get(key);
+    if (!c) {
+      const up = tankUp(kind, PAL[pal], f);
+      c = dir ? mk(16, 16, k => { k.translate(8, 8); k.rotate(dir * Math.PI / 2); k.drawImage(up, -8, -8); }) : up;
+      cache.set(key, c);
+    }
+    return c;
+  }
+
+  // 爆炸：圆内按距离分层上色，随机挖掉一些点显得破碎；大图两像素一点更粗粝
+  const BOOM = [6, 10, 16, 24, 32].map((S, n) => mk(S, S, k => {
+    const q = S >= 16 ? 2 : 1, c = S / 2;
+    for (let j = 0; j < S; j += q) for (let i = 0; i < S; i += q) {
+      const d = Math.hypot(i + q / 2 - c, j + q / 2 - c) / c, h = hash(i, j, n + 1);
+      if (d > 1 || h < d * .55) continue;
+      px(k, d < .3 ? WHITE : d < .55 ? '#FCE0A8' : d < .78 ? GOLD : h > .7 ? RED : '#A81000', i, j, q, q);
+    }
+  }));
+  const SEQ_S = [0, 1, 2, 1], SEQ_B = [0, 1, 2, 3, 4, 3, 2];
+
+  // 基地是天枢星：金星立在石台上，被击中后星落台裂
+  const STAR = ['.....#.....', '....###....', '....###....', '###########', '.#########.', '..#######..', '...#####...', '..###.###..', '.##.....##.', '#.........#'];
+  const plinth = (k, dead) => { px(k, dead ? '#545454' : GRAY, 1, 12, 14, 4); px(k, dead ? GRAY : '#BCBCBC', 1, 12, 14, 1); px(k, '#3C3C3C', 5, 13, 1, 3); px(k, '#3C3C3C', 10, 13, 1, 3); };
+  const BASE_OK = mk(16, 16, k => { pat(k, STAR, {'#': '#AC7C00'}, 3, 2); pat(k, STAR, {'#': GOLD}, 2, 1); px(k, '#FCE0A8', 7, 1, 1, 4); plinth(k, false); });
+  const BASE_DEAD = mk(16, 16, k => { pat(k, STAR.slice(4), {'#': '#545454'}, 2, 6); plinth(k, true); px(k, '#000', 7, 12, 1, 4); px(k, '#000', 8, 14, 2, 1); px(k, '#000', 3, 13, 1, 2); });
+
+  const MINI = ['...#...', '##.#.##', '#######', '#######', '#######', '##...##'];
+  const mini = (rows, col) => mk(7, 7, k => pat(k, rows, {'#': col}));
+  const ICON_E = mini(MINI, '#000'), ICON_P = mini(MINI, '#AC7C00');
+  const ICON_S = mini(['...#...', '..###..', '#######', '.#####.', '..###..', '.##.##.', '#.....#'], '#AC7C00');
+  const ICON_LV = mini(['..#..', '#####', '.###.', '.#.#.'], '#AC7C00'), ICON_FIRE = mini(['..#..', '.##..', '.###.', '#####', '#####', '.###.'], '#A81000');
+  const FLAME = ['.....r......', '....rr......', '....rrr..r..', '...rror..rr.', '..rrooorrrr.', '..rroooorrr.', '.rrooyyoorr.', '.rroyyyyorr.', '.rroywwyorr.', '..rroyyorr..', '...rroorr...', '....rrrr....'];
+  const ICONS = Object.fromEntries(BONUS.map(t => [t, mk(16, 16, k => {
+    px(k, WHITE, 0, 0, 16, 16); px(k, '#000', 1, 1, 14, 14);
+    if (t === 'star') pat(k, STAR, {'#': GOLD}, 2, 3);
+    if (t === 'fire') pat(k, FLAME, {r: RED, o: GOLD, y: '#FCE0A8', w: WHITE}, 2, 2);
+    if (t === 'shield') pat(k, ['..dddddddd..', '.dllllbbbbd.', 'dlwwllbbbbbd', 'dlwlllbbbbbd', 'dlllllbbbbbd', 'dlllllbbbbbd', 'dlllllbbbbbd', '.dllllbbbbd.', '.dllllbbbbd.', '..dlllbbbd..', '...dllbbd...', '....dddd....'],
+      {d: '#BCBCBC', l: '#6888FC', b: '#0058F8', w: WHITE}, 2, 2);
+    if (t === 'fort') for (const [sx, sy] of [[2, 2], [8, 2], [2, 8], [8, 8]]) { px(k, WHITE, sx, sy, 6, 6); px(k, GRAY, sx + 1, sy + 1, 5, 5); px(k, '#BCBCBC', sx + 1, sy + 1, 4, 4); }
+    if (t === 'bomb') {
+      for (let j = 3; j < 15; j++) for (let i = 2; i < 14; i++) if (Math.hypot(i + .5 - 7.5, j + .5 - 9.5) < 4.6) px(k, Math.hypot(i + .5 - 6, j + .5 - 8) < 1.3 ? WHITE : GRAY, i, j);
+      px(k, '#AC7C00', 10, 4); px(k, '#AC7C00', 11, 3); px(k, GOLD, 12, 2); px(k, RED, 13, 1); px(k, GOLD, 13, 3);
+    }
+    if (t === 'clock') {
+      for (let j = 2; j < 15; j++) for (let i = 2; i < 14; i++) { const d = Math.hypot(i + .5 - 8, j + .5 - 9); if (d < 5.3) px(k, d > 4.3 ? '#BCBCBC' : WHITE, i, j); }
+      px(k, '#000', 8, 5, 1, 4); px(k, '#000', 8, 8, 3, 1); px(k, '#BCBCBC', 7, 2, 3, 1);
+    }
+    if (t === 'life') pat(k, ['.....lm.....', '.....lm.....', 'tdtmmlmmdtdt', 'tttmtlmtdttt', 'tdtmlllmdtdt', 'tttmlmmmdttt', 'tdtmttttdtdt', 'tttmdmdmdttt', 'tdtddddddtdt', 'ttt......ttt'],
+      {t: '#503000', d: '#AC7C00', m: GOLD, l: '#FCE0A8'}, 2, 3);
+  })]));
+
+  /* ---------- 像素字体（5×7） ---------- */
+  const FONT = {0: [14, 17, 19, 21, 25, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 6, 8, 16, 31], 3: [30, 1, 1, 14, 1, 1, 30], 4: [2, 6, 10, 18, 31, 2, 2],
+    5: [31, 16, 30, 1, 1, 17, 14], 6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8], 8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 2, 12],
+    A: [14, 17, 17, 31, 17, 17, 17], C: [14, 17, 16, 16, 16, 17, 14], E: [31, 16, 16, 30, 16, 16, 31], G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17],
+    I: [14, 4, 4, 4, 4, 4, 14], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31], M: [17, 27, 21, 21, 17, 17, 17], N: [17, 25, 21, 19, 17, 17, 17],
+    O: [14, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16], R: [30, 17, 17, 30, 20, 18, 17], S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4],
+    U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], '<': [2, 4, 8, 16, 8, 4, 2], '>': [8, 4, 2, 1, 2, 4, 8]};
+  function text(s, tx, ty, col, sc = 1) {
+    ctx.fillStyle = col;
+    [...s].forEach((ch, n) => (FONT[ch] || []).forEach((row, j) => { for (let i = 0; i < 5; i++) if (row & 16 >> i) ctx.fillRect(tx + (n * 6 + i) * sc, ty + j * sc, sc, sc); }));
+  }
+  const ctext = (s, y, col, sc = 1, cx = W / 2) => text(s, Math.round(cx - (s.length * 6 - 1) * sc / 2), Math.round(y), col, sc);
+
+  /* ---------- 声音：FC 的两路方波、三角波、噪声，用 Web Audio 现场合成 ---------- */
+  const Snd = (() => {
+    let ac, out, noise;
+    const waves = {};
+    function init() {
+      if (!ac) {
+        try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
+        out = ac.createGain(); out.gain.value = .22; out.connect(ac.destination);
+        // FC 噪声是采样保持的 ±1 方波噪声
+        noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+        const d = noise.getChannelData(0); let v = 1;
+        for (let i = 0; i < d.length; i++) { if (i % 6 === 0) v = Math.random() < .5 ? -1 : 1; d[i] = v; }
+      }
+      if (ac.state === 'suspended') ac.resume();
+      return ac;
+    }
+    // 占空比 12.5%、25%、50% 的脉冲波，用傅里叶系数拼出
+    function pulse(duty) {
+      if (!waves[duty]) {
+        const n = 48, re = new Float32Array(n), im = new Float32Array(n);
+        for (let k = 1; k < n; k++) { re[k] = Math.sin(2 * Math.PI * k * duty) / (k * Math.PI); im[k] = (1 - Math.cos(2 * Math.PI * k * duty)) / (k * Math.PI); }
+        waves[duty] = ac.createPeriodicWave(re, im);
+      }
+      return waves[duty];
+    }
+    function tone(t, f0, f1, dur, vol, duty = .25) {
+      const o = ac.createOscillator(), gn = ac.createGain();
+      if (duty === 'tri') o.type = 'triangle'; else o.setPeriodicWave(pulse(duty));
+      o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      gn.gain.setValueAtTime(vol, t); gn.gain.setValueAtTime(vol, t + dur * .6); gn.gain.linearRampToValueAtTime(0, t + dur);
+      o.connect(gn); gn.connect(out); o.start(t); o.stop(t + dur + .02);
+    }
+    function hiss(t, dur, vol, f0, f1) {
+      const s = ac.createBufferSource(), lp = ac.createBiquadFilter(), gn = ac.createGain();
+      s.buffer = noise; s.loop = true; lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(f0, t); lp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+      s.connect(lp); lp.connect(gn); gn.connect(out); s.start(t); s.stop(t + dur + .02);
+    }
+    const hz = m => 440 * 2 ** ((m - 69) / 12);
+    // 乐句：[MIDI 音高（0 为休止）, 拍数]
+    function tune(t, notes, duty, vol, beat = .09) { for (const [m, n] of notes) { if (m) tone(t, hz(m), hz(m), n * beat * .92, vol, duty); t += n * beat; } }
+    function play(name) {
+      if (!init()) return;
+      const t = ac.currentTime + .01;
+      switch (name) {
+        case 'fire': tone(t, 700, 180, .08, .3, .5); hiss(t, .05, .2, 6000, 2000); break;
+        case 'brick': hiss(t, .13, .45, 2500, 300); break;
+        case 'burn': hiss(t, .12, .22, 1800, 400); tone(t, 220, 110, .1, .12, .125); break;
+        case 'flash': hiss(t, .7, .7, 6000, 100); tone(t, 90, 30, .6, .5, 'tri'); break;
+        case 'steel': tone(t, 1760, 1760, .03, .2, .125); tone(t + .04, 1320, 1320, .05, .16, .125); break;
+        case 'armor': tone(t, 1000, 620, .06, .25, .5); break;
+        case 'boom': hiss(t, .4, .6, 3500, 120); tone(t, 140, 40, .3, .35, 'tri'); break;
+        case 'pdie': hiss(t, .9, .7, 5000, 70); tone(t, 220, 30, .8, .4, 'tri'); break;
+        case 'bonus': tune(t, [[84, 1], [88, 1], [91, 1], [96, 1]], .125, .18, .04); break;
+        case 'pick': tune(t, [[79, 1], [83, 1], [86, 1], [91, 2]], .25, .22, .05); break;
+        case 'life': tune(t, [[72, 1], [76, 1], [79, 1], [84, 1], [79, 1], [84, 3]], .25, .22, .07); break;
+        case 'tick': tone(t, 1400, 1400, .025, .18, .5); break;
+        case 'pause': tune(t, [[88, 1], [0, 1], [84, 1]], .5, .2, .06); break;
+        case 'start':
+          tune(t, [[67, 1], [72, 1], [76, 1], [79, 3], [77, 1], [76, 1], [74, 1], [76, 3], [72, 1], [74, 1], [76, 1], [77, 2], [79, 2], [84, 4]], .25, .26);
+          tune(t, [[48, 3], [55, 3], [50, 3], [55, 3], [53, 4], [55, 2], [48, 4]], 'tri', .4); break;
+        case 'clear':
+          tune(t, [[72, 1], [76, 1], [79, 1], [84, 2], [79, 1], [84, 4]], .25, .26);
+          tune(t, [[48, 4], [43, 2], [48, 4]], 'tri', .4); break;
+        case 'over':
+          tune(t + .5, [[67, 2], [66, 2], [65, 2], [64, 4], [0, 2], [60, 8]], .5, .22, .1);
+          tune(t + .5, [[43, 4], [42, 4], [41, 4], [36, 8]], 'tri', .4, .1); break;
+      }
+    }
+    return {play, init};
+  })();
+  const sfx = name => { if (store.sfx) Snd.play(name); };
+
+  /* ---------- 地图与编制 ---------- */
+  // 基地四周的砖墙（4 像素格的下标）
+  const WALL = [];
+  for (let j = 46; j < 52; j++) for (let i = 22; i < 30; i++) if (i < 24 || i >= 28 || j < 48) WALL.push(j * N + i);
+
+  function genMap(stage) {
+    for (let tries = 0; ; tries++) {
+      const r = rng(stage * 9973 + tries * 7919), m = new Uint8Array(N * N), big = [];
+      const put = (hx, hy, t) => { for (const a of [hx, 25 - hx]) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) m[(hy * 2 + j) * N + a * 2 + i] = t; };
+      const pS = Math.min(.1, .02 + stage * .008), pW = stage < 2 ? 0 : .05, pB = .08;
+      // 以 16 像素大格为单位生成左半边再镜像；砖墙倾向纵向连成一道
+      for (let by = 1; by < 12; by++) for (let bx = 0; bx < 7; bx++) {
+        let t = EMPTY, shape = 15;
+        if (big[(by - 1) * 7 + bx] === BRICK && r() < .5) t = BRICK;
+        else { const p = r(); t = p < .25 ? BRICK : p < .25 + pS ? STEEL : p < .25 + pS + pW ? WATER : p < .25 + pS + pW + pB ? BUSH : EMPTY; }
+        if ((t === BRICK && r() < .3) || (t === STEEL && r() < .5)) shape = [3, 12, 5, 10][r() * 4 | 0];
+        big[by * 7 + bx] = t;
+        if (t) for (let k = 0; k < 4; k++) if (shape >> k & 1) put(bx * 2 + (k & 1), by * 2 + (k >> 1), t);
+      }
+      for (let j = 44; j < 52; j++) for (let i = 20; i < 32; i++) m[j * N + i] = EMPTY;
+      for (const c of WALL) m[c] = BRICK;
+      // 出生点、玩家出生点、基地上方须互相连通；砖能打穿不算阻隔，只看钢板和水
+      const free = (hx, hy) => { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const c = m[(hy * 2 + j) * N + hx * 2 + i]; if (c === STEEL || c === WATER) return false; } return true; };
+      const fits = (hx, hy) => hx >= 0 && hy >= 0 && hx < 25 && hy < 25 && free(hx, hy) && free(hx + 1, hy) && free(hx, hy + 1) && free(hx + 1, hy + 1);
+      const seen = new Uint8Array(676), qu = [[0, 0]]; seen[0] = 1;
+      while (qu.length) {
+        const [a, b] = qu.pop();
+        for (let d = 0; d < 4; d++) { const na = a + DX[d], nb = b + DY[d]; if (fits(na, nb) && !seen[nb * 26 + na]) { seen[nb * 26 + na] = 1; qu.push([na, nb]); } }
+      }
+      if ([[12, 0], [24, 0], [8, 24], [12, 20]].every(([a, b]) => seen[b * 26 + a]) || tries > 40) return m;
+    }
+  }
+  function roster(stage) {
+    const r = rng(stage * 31 + 7), c = v => Math.max(0, Math.round(v));
+    const armor = Math.min(8, c((stage - 2) * 1.1)), power = Math.min(6, c((stage - 1) * .9)), fast = Math.min(6, c(2 + stage * .7));
+    const list = [];
+    [20 - armor - power - fast, fast, power, armor].forEach((n, i) => { for (let k = 0; k < n; k++) list.push(ORDER[i]); });
+    for (let i = list.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [list[i], list[j]] = [list[j], list[i]]; }
+    return list;
+  }
+
+  /* ---------- 存档 ---------- */
+  function load() { let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {} store = {sfx: true, scan: true, hi: 0, best: 1, ...s}; }
+  const save = () => localStorage.setItem(KEY, JSON.stringify(store));
+
+  /* ---------- 流程 ---------- */
+  function toTitle() { sel = Math.min(Math.max(1, sel), store.best); g = {state: 'title', t: 0, pv: 0}; }
+  function newGame(stage) { g = {stage, score: 0, lives: 3, nextLife: 20000}; startStage(0); }
+  function startStage(level, burn = false) {
+    Object.assign(g, {map: genMap(g.stage), enemies: [], bullets: [], booms: [], pops: [], bonus: null, queue: roster(g.stage), spawned: 0, spawnT: 10,
+      freeze: 0, fort: 0, flash: 0, burnT: 0, note: null, embers: [], baseDead: false, kills: {basic: 0, fast: 0, power: 0, armor: 0}, paused: false, clearT: 0, respawnT: 0, state: 'ready', t: 0});
+    g.player = makePlayer(level, burn);
+    sfx('start');
+  }
+  // 活着过关的，火力等级和火焰弹带进下一关
+  function nextStage() { const p = g.player, ok = p && !p.dead; g.stage = Math.min(99, g.stage + 1); startStage(ok ? p.level : 0, ok && p.burn); }
+  function gameOver() {
+    if (g.state !== 'play') return;
+    g.state = 'over'; g.t = 0; g.paused = false;
+    store.hi = Math.max(store.hi, g.score); save(); sfx('over');
+  }
+  function addScore(n) { g.score += n; if (g.score >= g.nextLife) { g.nextLife += 20000; g.lives++; sfx('life'); } }
+
+  /* ---------- 坦克 ---------- */
+  function arm(p) { p.bspeed = p.level ? 5 : 3; p.maxB = p.level >= 2 ? 2 : 1; p.power = p.level >= 3 ? 3 : 1; }
+  function makePlayer(level, burn = false) { const p = {isP: true, kind: 'player', x: HOME[0], y: HOME[1], dir: UP, speed: .875, shots: 0, cool: 0, spawn: 50, shield: 0, anim: 0, level, burn}; arm(p); return p; }
+  const makeEnemy = (kind, x, y, bonus) => ({kind, x, y, dir: DOWN, ...TYPES[kind], maxB: 1, power: 1, shots: 0, cool: 0, spawn: 50, anim: 0, aiT: 0, fireT: 40 + Math.random() * 60 | 0, bonus});
+  const alive = t => t && !t.dead && t.spawn <= 0;
+  const tanks = () => [g.player, ...g.enemies].filter(alive);
+
+  function blocked(t, nx, ny) {
+    if (nx < 0 || ny < 0 || nx > F - 16 || ny > F - 16) return true;
+    for (let j = Math.floor(ny / 4); j <= Math.floor((ny + 15.9) / 4); j++)
+      for (let i = Math.floor(nx / 4); i <= Math.floor((nx + 15.9) / 4); i++) { const c = g.map[j * N + i]; if (c === BRICK || c === STEEL || c === WATER) return true; }
+    if (overlap(nx, ny, 16, 16, BASE.x, BASE.y, 16, 16)) return true;
+    // 原本就叠在一起的（刚出生时）允许分开
+    return tanks().some(o => o !== t && overlap(nx, ny, 16, 16, o.x, o.y, 16, 16) && !overlap(t.x, t.y, 16, 16, o.x, o.y, 16, 16));
+  }
+  function move(t, dir) {
+    if (dir !== t.dir) {
+      // 拐弯时对齐 8 像素格，才钻得进 16 像素宽的通道
+      if ((dir & 1) !== (t.dir & 1)) {
+        if (dir & 1) { const sy = Math.round(t.y / 8) * 8; if (!blocked(t, t.x, sy)) t.y = sy; }
+        else { const sx = Math.round(t.x / 8) * 8; if (!blocked(t, sx, t.y)) t.x = sx; }
+      }
+      t.dir = dir;
+    }
+    t.anim++;
+    for (let s = t.speed; s > 0; s -= .125) if (!blocked(t, t.x + DX[dir] * s, t.y + DY[dir] * s)) { t.x += DX[dir] * s; t.y += DY[dir] * s; return s === t.speed; }
+    return false;
+  }
+  function fire(t) {
+    if (t.cool > 0 || t.shots >= t.maxB) return false;
+    g.bullets.push({x: t.x + 8 + DX[t.dir] * 6, y: t.y + 8 + DY[t.dir] * 6, dir: t.dir, sp: t.bspeed, power: t.power, burn: !!t.burn, enemy: !t.isP, owner: t});
+    t.shots++; t.cool = t.isP ? 8 : 16;
+    if (t.isP) sfx('fire');
+    return true;
+  }
+  function pick(e) {
+    // 冲基地的倾向随关卡升高
+    const p = g.player, q = Math.random(), toBase = Math.min(.45, .2 + g.stage * .025);
+    let tx, ty;
+    if (q < toBase) [tx, ty] = [BASE.x, BASE.y];
+    else if (q < toBase + .2 && alive(p)) [tx, ty] = [p.x, p.y];
+    else return Math.random() * 4 | 0;
+    const dx = tx - e.x, dy = ty - e.y;
+    if (Math.abs(dx) < 4) return dy > 0 ? DOWN : UP;
+    if (Math.abs(dy) < 4) return dx > 0 ? RIGHT : LEFT;
+    return Math.random() < .5 ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP);
+  }
+  function think(e) {
+    if (--e.aiT <= 0 || (e.stuck && Math.random() < .25)) { e.dir = pick(e); e.aiT = 30 + Math.random() * 100 | 0; }
+    e.stuck = !move(e, e.dir);
+    if (e.stuck && Math.random() < .04) fire(e);
+    // 炮口正对着玩家时提前开火
+    const p = g.player;
+    if (alive(p) && e.fireT > 8) {
+      const dx = p.x - e.x, dy = p.y - e.y;
+      if (e.dir & 1 ? Math.abs(dy) < 6 && Math.sign(dx) === DX[e.dir] : Math.abs(dx) < 6 && Math.sign(dy) === DY[e.dir]) e.fireT = 8;
+    }
+    if (--e.fireT <= 0) { fire(e); e.fireT = 40 + Math.random() * 90 | 0; }
+  }
+  const boom = (cx, cy, big) => g.booms.push({x: cx, y: cy, seq: big ? SEQ_B : SEQ_S, t: 0});
+  function killPlayer() {
+    const p = g.player; p.dead = true;
+    boom(p.x + 8, p.y + 8, true); sfx('pdie');
+    g.lives--; g.respawnT = 70;
+    if (g.lives <= 0) gameOver();
+  }
+  function killEnemy(e, scored) {
+    e.dead = true; boom(e.x + 8, e.y + 8, true); sfx('boom');
+    if (!scored) return;
+    const pts = TYPES[e.kind].pts;
+    addScore(pts); g.kills[e.kind]++; g.pops.push({x: e.x + 8, y: e.y + 5, s: String(pts), t: 45});
+  }
+  function hurt(e) {
+    if (e.bonus) { e.bonus = false; dropBonus(); }
+    if (--e.hp > 0) sfx('armor'); else killEnemy(e, true);
+  }
+  function dropBonus() {
+    let bx, by;
+    do { bx = (Math.random() * 25 | 0) * 8; by = (Math.random() * 25 | 0) * 8; } while (overlap(bx, by, 16, 16, 72, 168, 64, 40));
+    g.bonus = {type: BONUS[Math.random() * BONUS.length | 0], x: bx, y: by, t: 900};
+    sfx('bonus');
+  }
+  function take(b) {
+    const p = g.player;
+    g.bonus = null; addScore(500); g.pops.push({x: b.x + 8, y: b.y + 5, s: '500', t: 45});
+    if (b.type === 'star') { p.level = Math.min(3, p.level + 1); arm(p); }
+    if (b.type === 'shield') p.shield = 600;
+    if (b.type === 'fort') { g.fort = 900; fortWalls(STEEL); }
+    if (b.type === 'bomb') { g.enemies.filter(alive).forEach(e => killEnemy(e, false)); g.flash = 8; sfx('flash'); }
+    if (b.type === 'clock') g.freeze = 600;
+    if (b.type === 'life') g.lives++;
+    if (b.type === 'fire') p.burn = true;
+    g.note = {s: BONUS_NAME[b.type], t: 180};
+    sfx(b.type === 'life' ? 'life' : 'pick');
+  }
+  // 换砖为钢或换回；坦克压着的格子不动，免得把人砌进墙里
+  function fortWalls(type) {
+    const ts = [g.player, ...g.enemies].filter(t => t && !t.dead);
+    for (const c of WALL) { const i = c % N, j = c / N | 0; if (!ts.some(t => overlap(i * 4, j * 4, 4, 4, t.x, t.y, 16, 16))) g.map[c] = type; }
+  }
+
+  /* ---------- 炮弹 ---------- */
+  function killB(b) { if (!b.dead) { b.dead = true; b.owner.shots--; } }
+  const solid = (i, j) => i >= 0 && j >= 0 && i < N && j < N && (g.map[j * N + i] === BRICK || g.map[j * N + i] === STEEL);
+  function bulletStep(b) {
+    if (b.x < 0 || b.y < 0 || b.x >= F || b.y >= F) {
+      killB(b); boom(Math.min(F - 1, Math.max(0, b.x)), Math.min(F - 1, Math.max(0, b.y)), false);
+      if (!b.enemy) sfx('steel');
+      return;
+    }
+    const vert = !(b.dir & 1), fx = b.x + DX[b.dir] * 2, fy = b.y + DY[b.dir] * 2, r0 = Math.floor(fy / 4), c0 = Math.floor(fx / 4);
+    let hit = false;
+    if (vert) { for (let i = Math.floor((b.x - 2) / 4); i <= Math.floor((b.x + 1) / 4); i++) hit ||= solid(i, r0); }
+    else { for (let j = Math.floor((b.y - 2) / 4); j <= Math.floor((b.y + 1) / 4); j++) hit ||= solid(c0, j); }
+    if (hit) {
+      // 打掉横跨弹道 16 像素宽、沿弹道 4 像素深（三级火力 8 像素、可破钢板）的一条
+      let steel = false;
+      for (let k = 0; k < (b.power >= 3 ? 2 : 1); k++) for (let s = -2; s < 2; s++) {
+        const i = vert ? Math.floor(b.x / 4) + s : c0 + DX[b.dir] * k, j = vert ? r0 + DY[b.dir] * k : Math.floor(b.y / 4) + s;
+        if (i < 0 || j < 0 || i >= N || j >= N) continue;
+        const c = g.map[j * N + i];
+        if (c === BRICK) g.map[j * N + i] = EMPTY;
+        else if (c === STEEL) {
+          if (b.power < 3) { steel = true; continue; }
+          for (let q = 0; q < 4; q++) { const idx = ((j & ~1) + (q >> 1)) * N + (i & ~1) + (q & 1); if (g.map[idx] === STEEL) g.map[idx] = EMPTY; }
+        }
+      }
+      killB(b); boom(b.x, b.y, false);
+      if (!b.enemy) sfx(steel ? 'steel' : 'brick');
+      return;
+    }
+    // 火焰弹：穿过草丛时烧掉沿途 16 像素宽的一条，炮弹照飞，草里藏的敌人照样打得到
+    if (b.burn) {
+      const r = Math.floor(b.y / 4), c = Math.floor(b.x / 4);
+      let burnt = false;
+      for (let s = -2; s < 2; s++) {
+        const i = vert ? c + s : c, j = vert ? r : r + s;
+        if (i >= 0 && j >= 0 && i < N && j < N && g.map[j * N + i] === BUSH) { g.map[j * N + i] = EMPTY; burnt = true; }
+      }
+      if (burnt) { if (tick - g.burnT > 6) { g.burnT = tick; sfx('burn'); } if (Math.random() < .3) g.embers.push({x: b.x + (Math.random() * 12 - 6), y: b.y + (Math.random() * 12 - 6), t: 16}); }
+    }
+    const box = [b.x - 2, b.y - 2, 4, 4];
+    if (!g.baseDead && overlap(...box, BASE.x, BASE.y, 16, 16)) {
+      killB(b); g.baseDead = true; boom(BASE.x + 8, BASE.y + 8, true); sfx('pdie'); gameOver();
+      return;
+    }
+    if (b.enemy) {
+      const p = g.player;
+      if (alive(p) && overlap(...box, p.x, p.y, 16, 16)) { killB(b); if (!p.shield) killPlayer(); }
+    } else {
+      const e = g.enemies.find(e => alive(e) && overlap(...box, e.x, e.y, 16, 16));
+      if (e) { killB(b); hurt(e); }
+    }
+  }
+
+  /* ---------- 每帧逻辑（60 帧每秒定步长） ---------- */
+  function world() {
+    const live = g.state === 'play';
+    let p = g.player;
+    if (p.dead) { if (live && g.lives > 0 && --g.respawnT <= 0) g.player = p = makePlayer(0); }
+    else if (p.spawn > 0) { if (--p.spawn === 0) p.shield = Math.max(p.shield, 180); }
+    else {
+      if (p.shield > 0) p.shield--;
+      if (p.cool > 0) p.cool--;
+      const dir = held.length ? held[held.length - 1] : pad.dir;
+      if (live && dir >= 0) move(p, dir);
+      // 按一下就松开的开火键可能落在两帧之间，记下来在随后几帧内补发
+      if (live && (fireHeld || pad.fire || fireTap > 0) && fire(p)) fireTap = 0;
+    }
+    if (fireTap > 0) fireTap--;
+    if (live && g.queue.length && g.enemies.length < 4 && --g.spawnT <= 0) {
+      const [sx, sy] = SPAWNS[g.spawned % 3];
+      if (tanks().some(t => overlap(sx, sy, 16, 16, t.x, t.y, 16, 16))) g.spawnT = 20;
+      else { const n = ++g.spawned; g.enemies.push(makeEnemy(g.queue.shift(), sx, sy, n === 4 || n === 11 || n === 18)); g.spawnT = Math.max(70, 190 - g.stage * 8); }
+    }
+    for (const e of g.enemies) {
+      if (e.spawn > 0) { e.spawn--; continue; }
+      if (e.cool > 0) e.cool--;
+      if (!g.freeze) think(e);
+    }
+    if (g.freeze > 0) g.freeze--;
+    if (g.fort > 0) { g.fort--; if (g.fort < 120 && g.fort % 16 === 0) fortWalls(g.fort & 16 || !g.fort ? BRICK : STEEL); }
+
+    for (const b of g.bullets) {
+      const n = Math.ceil(b.sp / 2), d = b.sp / n;
+      for (let k = 0; k < n && !b.dead; k++) { b.x += DX[b.dir] * d; b.y += DY[b.dir] * d; bulletStep(b); }
+    }
+    // 双方炮弹相撞互相抵消
+    for (const a of g.bullets) if (!a.dead && !a.enemy) for (const c of g.bullets) if (!c.dead && c.enemy && overlap(a.x - 3, a.y - 3, 6, 6, c.x - 3, c.y - 3, 6, 6)) { killB(a); killB(c); break; }
+    g.bullets = g.bullets.filter(b => !b.dead);
+    g.enemies = g.enemies.filter(e => !e.dead);
+
+    const b = g.bonus;
+    if (b) { if (--b.t <= 0) g.bonus = null; else if (live && alive(g.player) && overlap(g.player.x, g.player.y, 16, 16, b.x, b.y, 16, 16)) take(b); }
+    g.booms = g.booms.filter(o => ++o.t < o.seq.length * 4);
+    g.pops = g.pops.filter(o => --o.t > 0);
+    g.embers = g.embers.filter(o => { o.y -= .25; return --o.t > 0; });
+    if (g.flash > 0) g.flash--;
+    if (g.note && --g.note.t <= 0) g.note = null;
+
+    if (live && !g.queue.length && !g.enemies.length && ++g.clearT > 150) {
+      g.state = 'tally'; g.t = 0;
+      store.hi = Math.max(store.hi, g.score); store.best = Math.max(store.best, Math.min(99, g.stage + 1)); save();
+      sfx('clear');
+    }
+  }
+  function step() {
+    tick++;
+    if (g.paused) return;
+    g.t++;
+    if (g.state === 'ready') { if (g.t > 110) { g.state = 'play'; g.t = 0; } }
+    else if (g.state === 'play' || g.state === 'over') { world(); if (g.state === 'over' && g.t > 300) { g.state = 'result'; g.t = 0; } }
+    else if (g.state === 'tally') { if (g.t <= 120 && g.t % 24 === 0) sfx('tick'); if (g.t > 420) nextStage(); }
+  }
+
+  /* ---------- 绘制 ---------- */
+  const fill = col => { ctx.fillStyle = col; ctx.fillRect(0, 0, W, H); };
+  function drawMap(m, bush) {
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const c = m[j * N + i];
+      if (!c || (c === BUSH) !== bush) continue;
+      ctx.drawImage(c === BRICK ? BRK : c === STEEL ? STL : c === WATER ? WAT[tick >> 5 & 1] : BSH, (i & 1) * 4, (j & 1) * 4, 4, 4, i * 4, j * 4, 4, 4);
+    }
+  }
+  function drawTank(t) {
+    if (t.spawn > 0) {
+      // 出生时的十字闪光
+      const L = [1, 3, 5, 7, 5, 3][(t.spawn >> 2) % 6], cx = t.x + 8, cy = t.y + 8;
+      px(ctx, WHITE, cx - L, cy - 1, L * 2, 2); px(ctx, WHITE, cx - 1, cy - L, 2, L * 2);
+      for (let i = 1; i <= L >> 1; i++) for (const [a, b] of [[-1 - i, -1 - i], [i, -1 - i], [-1 - i, i], [i, i]]) px(ctx, '#3CBCFC', cx + a, cy + b);
+      return;
+    }
+    const pal = t.isP ? 'player' : t.bonus && tick & 8 ? 'red' : t.kind === 'armor' ? ['', 'silver', 'a2', 'a3', 'a4'][t.hp] : 'silver';
+    const X = Math.round(t.x), Y = Math.round(t.y);
+    ctx.drawImage(sprite(t.kind, pal, t.anim >> 2 & 1, t.dir), X, Y);
+    if (t.shield > 0) for (let i = 0, ph = tick >> 1 & 3; i < 68; i++) {
+      if ((i + ph) % 4 > 1) continue;
+      const o = i % 17, [a, b] = [[X - 1 + o, Y - 1], [X + 16, Y - 1 + o], [X + 16 - o, Y + 16], [X - 1, Y + 16 - o]][i / 17 | 0];
+      px(ctx, i & 1 ? WHITE : '#3CBCFC', a, b);
+    }
+  }
+  function drawField() {
+    drawMap(g.map, false);
+    ctx.drawImage(g.baseDead ? BASE_DEAD : BASE_OK, BASE.x, BASE.y);
+    for (const t of [g.player, ...g.enemies]) if (t && !t.dead) drawTank(t);
+    for (const b of g.bullets) {
+      const bx = Math.round(b.x), by = Math.round(b.y);
+      // 火焰弹是橙红的，尾巴拖一点火星
+      if (b.burn) { px(ctx, RED, bx - DX[b.dir] * 3, by - DY[b.dir] * 3); px(ctx, GOLD, bx - 1, by - 1, 3, 3); px(ctx, '#FCE0A8', bx + DX[b.dir] * 2, by + DY[b.dir] * 2); }
+      else { px(ctx, '#BCBCBC', bx - 1, by - 1, 3, 3); px(ctx, WHITE, bx + DX[b.dir] * 2, by + DY[b.dir] * 2); }
+    }
+    drawMap(g.map, true);
+    for (const o of g.embers) px(ctx, o.t > 8 ? GOLD : RED, Math.round(o.x), Math.round(o.y), o.t > 10 ? 2 : 1, o.t > 10 ? 2 : 1);
+    // 道具快消失时闪得更急
+    if (g.bonus && tick & (g.bonus.t > 180 ? 16 : 4)) ctx.drawImage(ICONS[g.bonus.type], g.bonus.x, g.bonus.y);
+    for (const o of g.booms) { const c = BOOM[o.seq[o.t >> 2]]; ctx.drawImage(c, Math.round(o.x - c.width / 2), Math.round(o.y - c.height / 2)); }
+    for (const o of g.pops) ctext(o.s, o.y, WHITE, 1, o.x);
+    if (g.flash) { ctx.fillStyle = `rgba(252,252,252,${(g.flash / 10).toFixed(2)})`; ctx.fillRect(0, 0, F, F); }
+    if (g.state === 'over') ctext('GAME OVER', Math.max(96, F - g.t * 1.5), RED, 2, F / 2);
+    if (g.paused && tick & 16) ctext('PAUSE', 100, RED, 2, F / 2);
+  }
+  function drawTitle() {
+    if (g.pv !== sel) { g.pv = sel; g.pmap = genMap(sel); }
+    drawMap(g.pmap, false); ctx.drawImage(BASE_OK, BASE.x, BASE.y); ctx.drawImage(sprite('player', 'player', 0, UP), HOME[0], HOME[1]); drawMap(g.pmap, true);
+    ctx.fillStyle = 'rgba(0,0,0,.66)'; ctx.fillRect(0, 0, F, 186);
+    ctext('TANK', 36, '#AC7C00', 5, F / 2 + 2); ctext('TANK', 34, GOLD, 5, F / 2);
+    ctext('TIANSHU', 76, '#BCBCBC', 1, F / 2);
+    if (tick & 32) ctext('PRESS ENTER', 112, WHITE, 1, F / 2);
+    ctext(store.best > 1 ? `< STAGE ${sel} >` : 'STAGE 1', 134, WHITE, 1, F / 2);
+    ctext(`HI ${store.hi}`, 156, GOLD, 1, F / 2);
+  }
+  function hud() {
+    for (let i = 0; i < g.queue.length; i++) ctx.drawImage(ICON_E, 234 + (i & 1) * 9, 16 + (i >> 1) * 9);
+    text('1P', 234, 118, '#000'); ctx.drawImage(ICON_P, 234, 128); text(String(Math.max(0, g.lives)), 244, 128, '#000');
+    const p = g.player;
+    if (p && !p.dead) { for (let i = 0; i < p.level; i++) ctx.drawImage(ICON_LV, 234 + i * 6, 140); if (p.burn) ctx.drawImage(ICON_FIRE, 234, 148); }
+    ctx.drawImage(ICON_S, 234, 170); text(String(g.stage), 244, 170, '#000');
+  }
+  function drawTally() {
+    fill('#000');
+    ctext(`STAGE ${g.stage}`, 22, WHITE, 2); ctext(`SCORE ${g.score}`, 48, GOLD);
+    let sum = 0;
+    ORDER.forEach((k, i) => {
+      if (g.t < (i + 1) * 24) return;
+      const n = g.kills[k], y = 72 + i * 22; sum += n;
+      text(`${String(n * TYPES[k].pts).padStart(5)} PTS ${String(n).padStart(2)}`, 62, y, WHITE);
+      ctx.drawImage(sprite(k, k === 'armor' ? 'a4' : 'silver', 0, UP), 146, y - 5);
+    });
+    if (g.t >= 120) { px(ctx, WHITE, 62, 162, 104, 1); text(`TOTAL ${String(sum).padStart(2)}`, 92, 170, WHITE); }
+    if (g.t > 100 && tick & 32) ctext('PRESS ENTER', 200, GRAY);
+  }
+  function drawResult() {
+    fill('#000');
+    ctext('GAME', 44, RED, 4); ctext('OVER', 80, RED, 4);
+    ctext(`SCORE ${g.score}`, 128, WHITE); ctext(`HI ${store.hi}`, 144, GOLD); ctext(`STAGE ${g.stage}`, 160, '#BCBCBC');
+    if (g.t > 30 && tick & 32) ctext('PRESS ENTER', 194, GRAY);
+  }
+  function draw() {
+    const s = g.state;
+    if (s === 'ready') { fill(GRAY); ctext(`STAGE ${g.stage}`, 104, '#000', 2); return; }
+    if (s === 'tally') return drawTally();
+    if (s === 'result') return drawResult();
+    fill(GRAY); px(ctx, '#000', OX, OY, F, F);
+    ctx.save(); ctx.translate(OX, OY); ctx.beginPath(); ctx.rect(0, 0, F, F); ctx.clip();
+    if (s === 'title') drawTitle(); else drawField();
+    ctx.restore();
+    if (s !== 'title') hud();
+    // 开局拉幕：灰幕从中间向上下拉开
+    if (s === 'play' && g.t < 24) { const h = Math.round(H / 2 * (1 - g.t / 24)); px(ctx, GRAY, 0, 0, W, h); px(ctx, GRAY, 0, H - h, W, h); }
+  }
+  function status() {
+    let s;
+    if (g.state === 'title') s = `选关 <b>${sel}</b>　←/→ 切换，最远到过第 ${store.best} 关　最高分 <b>${store.hi}</b>`;
+    else {
+      const p = g.player, sec = f => Math.ceil(f / 60), buff = [];
+      if (p && !p.dead) {
+        if (p.level) buff.push(`火力 ${p.level} 级`);
+        if (p.burn) buff.push('火焰弹');
+        if (p.shield > 180) buff.push(`护盾 ${sec(p.shield)} 秒`);
+      }
+      if (g.fort) buff.push(`加固 ${sec(g.fort)} 秒`);
+      if (g.freeze) buff.push(`定住 ${sec(g.freeze)} 秒`);
+      s = `第 <b>${g.stage}</b> 关　得分 <b>${g.score}</b>　剩 <b>${Math.max(0, g.lives)}</b> 命　最高 <b>${Math.max(store.hi, g.score)}</b>`
+        + `<span>${g.paused ? '已暂停，回车继续' : g.note ? `吃到：${g.note.s}` : buff.join('，')}</span>`;
+    }
+    if (s !== msg) $('tkMsg').innerHTML = msg = s;
+  }
+  function loop(now) {
+    if (!opened) { raf = 0; return; }
+    raf = requestAnimationFrame(loop);
+    acc = Math.min(acc + now - last, 200); last = now;
+    pollPad();
+    while (acc >= STEP) { acc -= STEP; step(); }
+    draw(); status();
+  }
+
+  /* ---------- 操作 ---------- */
+  function enter(pauseOnly) {
+    if (store.sfx) Snd.init();
+    const s = g.state;
+    if (s === 'play') { g.paused = !g.paused; sfx('pause'); }
+    else if (pauseOnly) return;
+    else if (s === 'title') newGame(sel);
+    else if (s === 'tally' && g.t > 100) nextStage();
+    else if (s === 'result' && g.t > 30) toTitle();
+  }
+  const pickStage = d => { sel = Math.min(store.best, Math.max(1, sel + d)); };
+  // 手柄按浏览器标准布局读：十字键 12 至 15、左摇杆、A/B/X/Y 开火、Start 开始和暂停
+  function pollPad() {
+    const gp = [...(navigator.getGamepads?.() || [])].find(Boolean);
+    if (!gp) { pad.dir = -1; pad.fire = false; return; }
+    const b = i => !!gp.buttons[i]?.pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    const dir = b(12) || ay < -.5 ? UP : b(13) || ay > .5 ? DOWN : b(14) || ax < -.5 ? LEFT : b(15) || ax > .5 ? RIGHT : -1;
+    const fireNow = b(0) || b(1) || b(2) || b(3), start = b(9);
+    if (g.state === 'title' && dir !== pad.dir && (dir === LEFT || dir === RIGHT)) pickStage(dir === RIGHT ? 1 : -1);
+    if (fireNow && !pad.fire) { if (g.state === 'play') fireTap = 12; else enter(false); }
+    if (start && !pad.start) enter(false);
+    pad.dir = dir; pad.fire = fireNow; pad.start = start;
+  }
+  const DIRK = {ArrowUp: UP, KeyW: UP, ArrowRight: RIGHT, KeyD: RIGHT, ArrowDown: DOWN, KeyS: DOWN, ArrowLeft: LEFT, KeyA: LEFT};
+  const FIREK = new Set(['Space', 'KeyJ', 'KeyK']);
+  document.addEventListener('keydown', e => {
+    if (!opened) return;
+    if (e.key === 'Escape') return close();
+    const d = DIRK[e.code], f = FIREK.has(e.code), ent = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'KeyP';
+    if (d === undefined && !f && !ent) return;
+    // 焦点留在按钮上时，空格、回车会顺带点中按钮
+    e.preventDefault(); document.activeElement?.blur?.();
+    if (e.repeat) return;
+    if (d !== undefined) {
+      held = held.filter(v => v !== d); held.push(d);
+      if (g.state === 'title' && d & 1) pickStage(d === RIGHT ? 1 : -1);
+    }
+    // 开火键在标题、计分、结束画面上当回车用
+    if (f) { if (g.state === 'play') { fireHeld = true; fireTap = 12; } else enter(false); }
+    if (ent) enter(e.code === 'KeyP');
+  });
+  document.addEventListener('keyup', e => {
+    if (!opened) return;
+    const d = DIRK[e.code];
+    if (d !== undefined) held = held.filter(v => v !== d);
+    if (FIREK.has(e.code)) { fireHeld = false; e.preventDefault(); }
+  });
+  // 切到别的窗口或标签页时自动暂停
+  const autoPause = () => { held = []; fireHeld = false; if (opened && g && g.state === 'play' && !g.paused) { g.paused = true; sfx('pause'); } };
+  window.addEventListener('blur', autoPause);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+
+  function fit() {
+    const s = Math.max(1, Math.floor(Math.min((innerWidth * .98 - 44) / W, (innerHeight - 200) / H)));
+    cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+    $('tkCrt').style.setProperty('--px', s + 'px');
+  }
+  function opt() {
+    document.querySelectorAll('#tkOpt button').forEach(b => b.classList.toggle('on', !!store[b.dataset.v]));
+    $('tkCrt').classList.toggle('scan', !!store.scan);
+  }
+  document.querySelectorAll('#tkOpt button').forEach(b => b.onclick = () => { store[b.dataset.v] = !store[b.dataset.v]; save(); opt(); b.blur(); });
+  window.addEventListener('resize', () => { if (opened) fit(); });
+
+  function open() {
+    load(); opt(); fit();
+    $('tkMask').classList.add('on'); document.activeElement?.blur?.();
+    if (store.sfx) Snd.init();
+    if (!g) toTitle();
+    held = []; fireHeld = false; opened = true; last = performance.now(); acc = 0; msg = '';
+    if (!raf) raf = requestAnimationFrame(loop);
+  }
+  function close() {
+    if (!opened) return;
+    opened = false; $('tkMask').classList.remove('on');
+    if (g && g.state === 'play') g.paused = true;
+  }
+  function reset() { if (store.sfx) Snd.init(); toTitle(); document.activeElement?.blur?.(); }
+
+  ctx.imageSmoothingEnabled = false;
+  load();
+  return {open, close, reset};
+})();
+
+/* 顶栏「游戏」下拉菜单 */
+(() => {
+  const box = document.getElementById('gameMenu'), btn = document.getElementById('gameBtn');
+  const GO = {gomoku: () => Gomoku.open(), blackjack: () => Blackjack.open(), tank: () => Tank.open(), eye: () => EyeCare.play()};
+  const show = on => { box.classList.toggle('on', on); btn.setAttribute('aria-expanded', on); };
+  btn.onclick = () => show(!box.classList.contains('on'));
+  box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { show(false); GO[b.dataset.g](); });
+  document.addEventListener('click', e => { if (!box.contains(e.target)) show(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
 })();
 
 setTimeout(() => document.documentElement.classList.remove('boot'), 3200);
