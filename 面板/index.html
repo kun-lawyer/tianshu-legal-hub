@@ -1488,7 +1488,7 @@
         <p><b>炸弹</b>　4 张 &lt; 5 张 &lt; 同花顺 &lt; 6 张 &lt; 7 张 &lt; 8 张及以上 &lt; 天王炸（四张王）。炸弹能压任何非炸弹。</p>
         <p><b>出牌</b>　头家任出，其余依次压或不出；一轮都不要，最后出牌的人接着出。他已出完时由他对家<b>接风</b>。</p>
         <p><b>升级</b>　头游一方升级：双上升 3 级，对家三游升 2 级，对家末游升 1 级。</p>
-        <p><b>拖</b>　打 2 时拖牌是 3，打 3 及以上拖牌是 2（牌上标「拖」）。赢方两人各自出完的最后一手里，每张拖牌多升 1 级，红桃拖牌多升 2 级，逢人配顶替的拖牌（软拖）多升 1 级。最后一手是炸弹的不算拖。</p>
+        <p><b>拖</b>　打 2 时拖牌是 3，打 3 及以上拖牌是 2（牌上标「拖」）。赢方两人各自出完的最后一手里，每张拖牌多升 1 级，红桃拖牌多升 2 级，逢人配顶替的拖牌（软拖）多升 1 级。最后一手是炸弹的不算拖。每局里每家自己出的第一手不能含拖牌，炸弹也不行；「不要」不算出过第一手。</p>
         <p><b>过 A</b>　打自己的 A 时拿头游且对家不是末游才算过，赢下整场；连续 3 次不过退回打 2。</p>
         <p><b>进贡</b>　末游把最大的一张（红桃级牌除外）进贡给头游，头游还一张 10 以下的牌，进贡的人先出。双下两人都进贡，大的给头游。进贡方合有两张大王即<b>抗贡</b>，头游先出。</p>
         <p class="k">左键点牌选中、再点取消，右键或回车出牌，Esc 关闭。</p>
@@ -3800,7 +3800,7 @@ const Blackjack = (() => {
    炸弹 4 张 < 5 张 < 同花顺 < 6 张及以上 < 天王炸。A 在顺子里可当 1，级牌在顺子里按原点数。
    头游一方升级：双上升 3 级、对家三游升 2 级、对家末游升 1 级；
    带拖（本人定的规则）：打 2 时拖牌是 3，打 3 及以上拖牌是 2。赢方两人各自出完的最后一手里，每张拖牌多升 1 级，红桃拖牌多升 2 级，
-   逢人配顶替拖牌（软拖）多升 1 级；最后一手是炸弹（含同花顺、天王炸）的不算拖。升级最多升到 A。打 A 要本方打自己的 A 时拿头游且对家不是末游才算过，连续 3 次不过退回打 2。
+   逢人配顶替拖牌（软拖）多升 1 级；最后一手是炸弹（含同花顺、天王炸）的不算拖。每局里每家自己出的第一手不能含拖牌，炸弹也不行，「不要」不算出过。升级最多升到 A。打 A 要本方打自己的 A 时拿头游且对家不是末游才算过，连续 3 次不过退回打 2。
    下一局末游向头游进贡最大的一张（红桃级牌除外），头游还一张 10 以下的牌；双下两人都进贡，大的给头游；进贡方合有两张大王即抗贡。
    出牌的人打完而其余都不要，由他对家接风。
    电脑出牌：把手牌拆成炸弹、顺子、三连对、钢板、三张、对子、单张，按「还要几手才能出完」估牌力；出牌时挑出完后手数最少、点数最小的一手；
@@ -3812,7 +3812,7 @@ const Guandan = (() => {
   const SEQ = {straight: [5, 1], tube: [3, 2], plate: [2, 3]}, PLACE = ['头游', '二游', '三游', '末游'];
   const $ = id => document.getElementById(id);
   let store, L = 2, hands = [[], [], [], []], turn = 0, lead = null, passes = 0, shown = [null, null, null, null], done = [];
-  let phase = 'idle', msg = '', info = '', sel = new Set(), got = new Set(), hints = [], hintAt = 0, retTo = -1, timer = 0, last = [], dealt = false;
+  let phase = 'idle', msg = '', info = '', sel = new Set(), got = new Set(), hints = [], hintAt = 0, retTo = -1, timer = 0, last = [], dealt = false, opened = [];
   const AV = ['me', 'right', 'mate', 'left'];
 
   // 拖牌：打 2 拖 3，打 3 及以上拖 2
@@ -3823,6 +3823,8 @@ const Guandan = (() => {
     const T = tuo();
     return p.cards.reduce((a, c) => a + (!isWild(c) && c.r === T ? (c.s === 1 ? 2 : 1) : 0), 0) + (p.fill || []).filter(r => r === T).length;
   }
+  // 每家自己的第一手不能含拖牌，炸弹也不行
+  const firstOK = (s, p) => opened[s] || !p.cards.some(c => c.r === tuo());
 
   const rname = r => ({11: 'J', 12: 'Q', 13: 'K', 14: 'A'})[r] || String(r);
   const isWild = c => c.r === L && c.s === 1;
@@ -3966,7 +3968,7 @@ const Guandan = (() => {
   }
   // 给一手手牌的所有候选出法打分排序；电脑和「提示」共用
   function rank(seat, t) {
-    const h = hands[seat], cands = legal(h, t);
+    const h = hands[seat], cands = legal(h, t).filter(p => firstOK(seat, p));
     const opps = [1, 3].map(k => (seat + k) % 4).filter(k => hands[k].length);
     const minOpp = Math.min(99, ...opps.map(k => hands[k].length)), mateN = hands[(seat + 2) % 4].length;
     return cands.map(p => {
@@ -4038,7 +4040,7 @@ const Guandan = (() => {
     }
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     hands = [0, 1, 2, 3].map(k => sortH(deck.slice(k * 27, k * 27 + 27)));
-    done = []; last = []; lead = null; passes = 0; shown = [null, null, null, null]; sel.clear(); got.clear(); hints = []; info = '';
+    done = []; last = []; opened = [false, false, false, false]; lead = null; passes = 0; shown = [null, null, null, null]; sel.clear(); got.clear(); hints = []; info = '';
     phase = 'play'; dealt = true; $('gdRes').hidden = true; sfx('card');
     const o = store.order;
     if (!o) { turn = Math.floor(Math.random() * 4); msg = `${SEATS[turn]}先出`; return startTurn(); }
@@ -4067,6 +4069,7 @@ const Guandan = (() => {
 
   function startTurn() {
     clearTimeout(timer); hints = []; hintAt = 0;
+    if (phase === 'play' && turn === 0 && !opened[0] && !msg.includes('第一手')) msg += `（你的第一手不能出拖牌${rname(tuo())}）`;
     render();
     if (phase !== 'play' || turn === 0 || !$('gdMask').classList.contains('on')) return;
     timer = setTimeout(() => act(turn, aiPlay(turn)), 700);
@@ -4076,6 +4079,7 @@ const Guandan = (() => {
       // 逢人配可能有多种读法，按最大的读
       p = judge(p.cards, lead && lead.play) || p;
       if (!lead) shown = [null, null, null, null];
+      opened[s] = true;
       hands[s] = hands[s].filter(c => !p.cards.includes(c));
       p.cards = sortH(p.cards.slice());
       shown[s] = p; lead = {seat: s, play: p}; passes = 0;
@@ -4155,6 +4159,7 @@ const Guandan = (() => {
     if (!cs.length) { msg = '先点选要出的牌'; return render(); }
     const p = judge(cs, lead && lead.play);
     if (!p) { msg = analyze(cs).length ? `压不过${SEATS[lead.seat]}的${tname(lead.play)}` : '这几张不成牌型'; return render(); }
+    if (!firstOK(0, p)) { msg = `第一手不能出拖牌${rname(tuo())}，炸弹也不行`; return render(); }
     act(0, p);
   }
   function pass() {
