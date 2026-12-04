@@ -1488,9 +1488,9 @@
         <p><b>炸弹</b>　4 张 &lt; 5 张 &lt; 同花顺 &lt; 6 张 &lt; 7 张 &lt; 8 张及以上 &lt; 天王炸（四张王）。炸弹能压任何非炸弹。</p>
         <p><b>出牌</b>　头家任出，其余依次压或不出；一轮都不要，最后出牌的人接着出。他已出完时由他对家<b>接风</b>。</p>
         <p><b>升级</b>　头游一方升级：双上升 3 级，对家三游升 2 级，对家末游升 1 级。</p>
-        <p><b>拖</b>　打 2 时拖牌是 3，打 3 及以上拖牌是 2（牌上标「拖」）。赢方两人各自出完的最后一手里，每张拖牌多升 1 级，红桃拖牌多升 2 级，逢人配顶替的拖牌（软拖）多升 1 级。最后一手是炸弹的不算拖。每局里每家自己出的第一手不能含拖牌，炸弹也不行；「不要」不算出过第一手。</p>
+        <p><b>拖</b>　打 2 时拖牌是 3，打 3 及以上拖牌是 2（牌上标「拖」）。赢方两人各自出完的最后一手，整手全是拖牌才算拖：每张拖牌多升 1 级，红桃拖牌多升 2 级；带逢人配的不算拖。四张、五张以上的拖牌，是自己领出的（上一手其他三家都不要）也算拖；拿去压别人的牌是当炸弹用，不算。头游带拖出完，别人不能压，对家优先出牌。局末没出完的人手里还剩拖牌的算拖失败，按同样级数（红桃 2 级、其他 1 级）给他的对方反向升级，输方也照升。每局里每家自己出的第一手不能含拖牌，炸弹也不行；「不要」不算出过第一手。</p>
         <p><b>过 A</b>　打自己的 A 时拿头游且对家不是末游才算过，赢下整场；连续 3 次不过退回打 2。</p>
-        <p><b>进贡</b>　末游把最大的一张（红桃级牌除外）进贡给头游，头游还一张 10 以下的牌，进贡的人先出。双下两人都进贡，大的给头游。进贡方合有两张大王即<b>抗贡</b>，头游先出。</p>
+        <p><b>进贡</b>　末游把最大的一张（红桃级牌除外）进贡给头游，头游还一张 10 以下的牌，不能还级牌和拖牌，进贡的人先出。双下两人都进贡，大的给头游。进贡方合有两张大王即<b>抗贡</b>，头游先出。</p>
         <p class="k">左键点牌选中、再点取消，右键或回车出牌，Esc 关闭。</p>
       </div>
     </div>
@@ -3799,9 +3799,9 @@ const Blackjack = (() => {
    牌型：单张、对子、三张、三带二、顺子（5 张）、三连对、钢板（两个相连三张）、炸弹（4 张起）、同花顺、天王炸（四张王）；
    炸弹 4 张 < 5 张 < 同花顺 < 6 张及以上 < 天王炸。A 在顺子里可当 1，级牌在顺子里按原点数。
    头游一方升级：双上升 3 级、对家三游升 2 级、对家末游升 1 级；
-   带拖（本人定的规则）：打 2 时拖牌是 3，打 3 及以上拖牌是 2。赢方两人各自出完的最后一手里，每张拖牌多升 1 级，红桃拖牌多升 2 级，
-   逢人配顶替拖牌（软拖）多升 1 级；最后一手是炸弹（含同花顺、天王炸）的不算拖。每局里每家自己出的第一手不能含拖牌，炸弹也不行，「不要」不算出过。升级最多升到 A。打 A 要本方打自己的 A 时拿头游且对家不是末游才算过，连续 3 次不过退回打 2。
-   下一局末游向头游进贡最大的一张（红桃级牌除外），头游还一张 10 以下的牌；双下两人都进贡，大的给头游；进贡方合有两张大王即抗贡。
+   带拖（本人定的规则）：打 2 时拖牌是 3，打 3 及以上拖牌是 2。赢方两人各自出完的最后一手整手全是拖牌才算拖，每张拖牌多升 1 级，红桃拖牌多升 2 级，
+   带逢人配的不算拖；四张以上的拖牌是自己领出的（上一手其他三家都不要）也算拖，拿去压别人的牌是当炸弹用，不算。头游带拖出完，别人不能压，对家优先出牌。局末没出完的人手里剩的拖牌算拖失败，按同样级数（红桃 2、其他 1）给他的对方反向升级。每局里每家自己出的第一手不能含拖牌，炸弹也不行，「不要」不算出过。升级最多升到 A。打 A 要本方打自己的 A 时拿头游且对家不是末游才算过，连续 3 次不过退回打 2。
+   下一局末游向头游进贡最大的一张（红桃级牌除外），头游还一张 10 以下的牌（不能还级牌和拖牌）；双下两人都进贡，大的给头游；进贡方合有两张大王即抗贡。
    出牌的人打完而其余都不要，由他对家接风。
    电脑出牌：把手牌拆成炸弹、顺子、三连对、钢板、三张、对子、单张，按「还要几手才能出完」估牌力；出牌时挑出完后手数最少、点数最小的一手；
    对家的牌不压，对手快出完时才舍得炸。级数和战绩存本机浏览器，打到一半的牌局刷新页面会丢。 */
@@ -3812,16 +3812,19 @@ const Guandan = (() => {
   const SEQ = {straight: [5, 1], tube: [3, 2], plate: [2, 3]}, PLACE = ['头游', '二游', '三游', '末游'];
   const $ = id => document.getElementById(id);
   let store, L = 2, hands = [[], [], [], []], turn = 0, lead = null, passes = 0, shown = [null, null, null, null], done = [];
-  let phase = 'idle', msg = '', info = '', sel = new Set(), got = new Set(), hints = [], hintAt = 0, retTo = -1, timer = 0, last = [], dealt = false, opened = [];
+  let phase = 'idle', msg = '', info = '', sel = new Set(), got = new Set(), hints = [], hintAt = 0, retTo = -1, timer = 0, last = [], dealt = false, opened = [], strong = [];
+  // 拖的打法参数：四家电脑各 3000 局 A/B 实测取的（牌强门槛、护拖、出拖力度、对方剩几张算快出完）
+  let STRONG = 5, DRAG_HOLD = .3, DRAG_SHED = .6, RACE = 8;
   const AV = ['me', 'right', 'mate', 'left'];
 
   // 拖牌：打 2 拖 3，打 3 及以上拖 2
   const tuo = () => L === 2 ? 3 : 2;
-  // 一手牌里的拖：红桃拖牌 2 级，其他花色 1 级，逢人配顶替的 1 级；炸弹不算
+  // 一张拖牌的级数：红桃 2，其他花色 1
+  const tw = cs => cs.reduce((a, c) => a + (!isWild(c) && c.r === tuo() ? (c.s === 1 ? 2 : 1) : 0), 0);
+  // 一手牌里的拖：整手全是拖牌才算，带逢人配的不算；四张以上自己领出的算，拿去压牌（当炸弹用）的不算
   function drag(p) {
-    if (!p || power(p)) return 0;
-    const T = tuo();
-    return p.cards.reduce((a, c) => a + (!isWild(c) && c.r === T ? (c.s === 1 ? 2 : 1) : 0), 0) + (p.fill || []).filter(r => r === T).length;
+    if (!p || (power(p) && !p.led) || !p.cards.every(c => !isWild(c) && c.r === tuo())) return 0;
+    return tw(p.cards);
   }
   // 每家自己的第一手不能含拖牌，炸弹也不行
   const firstOK = (s, p) => opened[s] || !p.cards.some(c => c.r === tuo());
@@ -3851,7 +3854,7 @@ const Guandan = (() => {
       if (suit < 0) suit = c.s; else if (c.s !== suit) flush = false;
     }
     const rs = Object.keys(cnt).map(Number), jk = (cnt[16] || 0) + (cnt[17] || 0);
-    // fill：逢人配在这种读法里顶替的点数，算软拖用
+    // fill：逢人配在这种读法里顶替的点数
     const P = (type, key, fill = []) => out.push({type, key, n, cards: cs, fill});
     const rep = (r, k) => Array(Math.max(0, k)).fill(r);
     if (n === 4 && cnt[16] === 2 && cnt[17] === 2) P('king', 99);
@@ -3966,15 +3969,30 @@ const Guandan = (() => {
     }
     return moves + Math.max(0, rest(cnt) - w * .7) - bombs * 1.2 - ctrl * .5;
   }
+  /* 拖的打法：本局开打时手里大牌（王、级牌、逢人配）加炸弹够多算牌强，留着拖牌最后一手带出；
+     牌弱，或对方已拿头游（本方拖不成了），就优先把拖牌出掉，免得剩在手里给对方反向升级。
+     实测大牌和炸弹最能预测谁先出完，估的「还要几手」反而看不出强弱 */
+  function force(h) {
+    const cnt = {};
+    let f = 0;
+    for (const c of h) { cnt[c.r] = (cnt[c.r] || 0) + 1; f += isWild(c) || c.r === 17 ? 1 : c.r === 16 ? .7 : c.r === L ? .4 : 0; }
+    for (const r in cnt) if (r <= 14 && cnt[r] >= 4) f++;
+    return f + (cnt[16] === 2 && cnt[17] === 2 ? 2 : 0);
+  }
   // 给一手手牌的所有候选出法打分排序；电脑和「提示」共用
   function rank(seat, t) {
     const h = hands[seat], cands = legal(h, t).filter(p => firstOK(seat, p));
     const opps = [1, 3].map(k => (seat + k) % 4).filter(k => hands[k].length);
     const minOpp = Math.min(99, ...opps.map(k => hands[k].length)), mateN = hands[(seat + 2) % 4].length;
+    if (strong[seat] === undefined) strong[seat] = force(h) >= STRONG;
+    // 牌强：平时不急着出拖，快出完（约两手内）才护住拖牌；牌弱、对方已头游、对方快出完而自己还早，都改为先出拖
+    const sh = score(h), weak = !strong[seat] || (done.length && done[0] % 2 !== seat % 2) || (minOpp <= RACE && sh > 2);
+    const dm = weak ? -DRAG_SHED : sh <= 1.5 ? DRAG_HOLD : 0;
     return cands.map(p => {
       const left = h.filter(c => !p.cards.includes(c));
       let c = score(left);
       if (left.length) {
+        c += tw(p.cards) * dm;
         c += (SEQ[p.type] || p.type === 'sf' ? p.key + 3 : p.key) * .03;
         if (power(p)) c += t ? 2 : 4;
         if (!t && minOpp <= 2 && p.n === minOpp && !power(p)) c += 2.5;
@@ -4026,7 +4044,13 @@ const Guandan = (() => {
   const sortH = h => h.sort((a, b) => v(b.r) - v(a.r) || b.s - a.s);
   const nextActive = s => { for (let k = 1; k <= 4; k++) { const n = (s + k) % 4; if (hands[n].length) return n; } return s; };
   function move(c, from, to) { hands[from] = hands[from].filter(x => x !== c); hands[to].push(c); sortH(hands[to]); if (to === 0) got.add(c.id); }
-  const retOK = h => { const ok = h.filter(c => c.r <= 10 && c.r !== L); return ok.length ? ok : h.filter(c => !isWild(c)); };
+  // 还贡：10 以下、不是级牌、不是拖牌；没有就退一步，只要不是逢人配和拖牌
+  const retOK = h => {
+    const ok = h.filter(c => c.r <= 10 && c.r !== L && c.r !== tuo());
+    if (ok.length) return ok;
+    const nd = h.filter(c => !isWild(c) && c.r !== tuo());
+    return nd.length ? nd : h.filter(c => !isWild(c));
+  };
 
   function deal() {
     if (phase === 'play' || phase === 'ret') return;
@@ -4040,7 +4064,7 @@ const Guandan = (() => {
     }
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     hands = [0, 1, 2, 3].map(k => sortH(deck.slice(k * 27, k * 27 + 27)));
-    done = []; last = []; opened = [false, false, false, false]; lead = null; passes = 0; shown = [null, null, null, null]; sel.clear(); got.clear(); hints = []; info = '';
+    done = []; last = []; strong = []; opened = [false, false, false, false]; lead = null; passes = 0; shown = [null, null, null, null]; sel.clear(); got.clear(); hints = []; info = '';
     phase = 'play'; dealt = true; $('gdRes').hidden = true; sfx('card');
     const o = store.order;
     if (!o) { turn = Math.floor(Math.random() * 4); msg = `${SEATS[turn]}先出`; return startTurn(); }
@@ -4062,7 +4086,7 @@ const Guandan = (() => {
       move(r, g.to, g.s); lines.push(`${SEATS[g.to]}还${cname(r)}`);
     }
     info = lines.join('，');
-    if (retTo >= 0) { phase = 'ret'; msg = `选一张 10 以下的牌还给${SEATS[retTo]}`; return render(); }
+    if (retTo >= 0) { phase = 'ret'; msg = `选一张 10 以下的牌还给${SEATS[retTo]}（级牌、拖牌${rname(tuo())}不能还）`; return render(); }
     msg = `${SEATS[turn]}进贡，${SEATS[turn]}先出`;
     startTurn();
   }
@@ -4078,6 +4102,7 @@ const Guandan = (() => {
     if (p) {
       // 逢人配可能有多种读法，按最大的读
       p = judge(p.cards, lead && lead.play) || p;
+      p.led = !lead;
       if (!lead) shown = [null, null, null, null];
       opened[s] = true;
       hands[s] = hands[s].filter(c => !p.cards.includes(c));
@@ -4091,15 +4116,18 @@ const Guandan = (() => {
     } else { shown[s] = 'pass'; passes++; }
     if (s === 0) { sel.clear(); got.clear(); }
     const others = [0, 1, 2, 3].filter(k => hands[k].length && k !== lead.seat).length;
+    // 头游带拖出完：别人不能压，对家直接优先出牌
+    const tf = p && done.length === 1 && done[0] === s && drag(p) > 0;
     let jf = false;
-    if (passes >= others) {
+    if (passes >= others || tf) {
       // 一轮没人要：出牌的人还有牌就由他接着出，打完了由对家接风
       const ls = lead.seat, mate = (ls + 2) % 4;
       turn = hands[ls].length ? ls : hands[mate].length ? mate : nextActive(ls);
       jf = !hands[ls].length && turn === mate;
       lead = null; passes = 0;
     } else turn = nextActive(s);
-    msg = jf ? `${SEATS[turn]}接风${turn === 0 ? '，该你先出' : ''}`
+    msg = tf ? `${SEATS[s]}带拖出完，${SEATS[turn]}优先出牌${turn === 0 ? '，该你先出' : ''}`
+      : jf ? `${SEATS[turn]}接风${turn === 0 ? '，该你先出' : ''}`
       : turn !== 0 ? '' : lead ? `压${SEATS[lead.seat]}的${tname(lead.play)}，或者不出` : '该你先出';
     startTurn();
   }
@@ -4115,7 +4143,14 @@ const Guandan = (() => {
     // 赢方两人各自出完的最后一手算拖；对家末游即没出完，只算头游
     const drags = [first, (first + 2) % 4].map(s => drag(last[s])), dg = drags[0] + drags[1];
     if (dg) lines.push(`拖 ${dg} 级（${[first, (first + 2) % 4].map((s, i) => drags[i] ? `${SEATS[s]}${drags[i]}` : '').filter(Boolean).join('、')}）`);
-    const up = [0, 3, 2, 1][pos] + dg;
+    // 没出完的人手里剩的拖牌算失败，给他的对方反向升级
+    const rev = [0, 0], fl = [];
+    for (const s of o.slice(done.length)) {
+      const f = tw(hands[s]);
+      if (f) { rev[1 - s % 2] += f; fl.push(`${SEATS[s]}剩拖 ${f} 级`); }
+    }
+    if (fl.length) lines.push(`拖失败：${fl.join('、')}`);
+    const up = [0, 3, 2, 1][pos] + dg + rev[team];
     const cur = store.cur, lv = store.lv;
     let over = false;
     if (cur.lv === 14) {
@@ -4131,6 +4166,11 @@ const Guandan = (() => {
       const was = lv[team];
       lv[team] = Math.min(14, lv[team] + up);
       lines.push(lv[team] > was ? `${tn(team)}升 ${lv[team] - was} 级` : `${tn(team)}已到 A`);
+      const lt = 1 - team, lw = lv[lt];
+      if (rev[lt]) {
+        lv[lt] = Math.min(14, lw + rev[lt]);
+        lines.push(lv[lt] > lw ? `${tn(lt)}反向升 ${lv[lt] - lw} 级` : `${tn(lt)}已到 A`);
+      }
       store.cur = {team, lv: lv[team]};
       msg = (team === 0 ? '<b>这局赢了</b>，' : '这局输了，') + `下一局打 ${rname(lv[team])}`;
     }
@@ -4148,7 +4188,7 @@ const Guandan = (() => {
   function go() {
     if (phase === 'ret') {
       const c = hands[0].find(x => sel.has(x.id));
-      if (sel.size !== 1 || !retOK(hands[0]).includes(c)) { msg = '还贡要选一张 10 以下的牌（级牌不算）'; return render(); }
+      if (sel.size !== 1 || !retOK(hands[0]).includes(c)) { msg = `还贡要选一张 10 以下的牌，级牌、拖牌${rname(tuo())}不行`; return render(); }
       move(c, 0, retTo); got.clear(); sel.clear();
       info += `，你还${cname(c)}`; phase = 'play';
       msg = turn === 0 ? '该你先出' : `${SEATS[turn]}先出`;
