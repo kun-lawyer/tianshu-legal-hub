@@ -21,6 +21,9 @@ spec.loader.exec_module(morning)
 fs = importlib.util.spec_from_file_location('feishu_brief', HERE / '飞书简报.py')
 fsm = importlib.util.module_from_spec(fs)
 fs.loader.exec_module(fsm)
+ws = importlib.util.spec_from_file_location('wait', HERE / '等我统计.py')
+wait = importlib.util.module_from_spec(ws)
+ws.loader.exec_module(wait)
 
 BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
 TODAY = dt.datetime.now(BJ).date()
@@ -77,11 +80,16 @@ def main():
         for r in stopped:
             md.append(f"- {r['rule']} 第 {r['id']} 轮被手动停止")
         waiting = [c for c in s.get('cards', []) if c.get('state') == 'open']
-        md += ['', f'## 等你决定（{len(waiting)}）']
+        try:
+            longest = wait.oldest_open_hours()
+        except Exception:  # noqa: BLE001
+            longest = None
+        age = f'，最久的已等 {wait.hours(longest)}' if longest else ''
+        md += ['', f'## 等你决定（{len(waiting)}{age}）']
         md += [f"- #{c['id']} {c['title']}" for c in waiting] or ['无。']
         card_lines.append(f"中台今天办成 {len(worked)} 件事" + (f"，{len(failed)} 轮没跑成" if failed else ''))
         if waiting:
-            card_lines.append(f"等你决定 {len(waiting)} 件：" + '；'.join(c['title'] for c in waiting[:5]))
+            card_lines.append(f"等你决定 {len(waiting)} 件{age}：" + '；'.join(c['title'] for c in waiting[:5]))
     except OSError as e:
         md.append(f'⚠️ 读不到中台状态：{e}')
 

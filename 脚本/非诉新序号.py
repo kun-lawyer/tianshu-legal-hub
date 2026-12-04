@@ -3,7 +3,7 @@
   python 非诉新序号.py <单位关键词>
 
 在顾问单位根目录（config.json 的 目录.顾问单位）下找名字含关键词的单位目录，
-打印它每个名字含「非诉」的目录、下一个序号、最近三项的文件夹名（照它们的写法命名）。
+打印它每个名字含「非诉」「法律意见书」或「咨询」的目录、下一个序号、最近三项的文件夹名（照它们的写法命名）。
 """
 import re
 import sys
@@ -29,7 +29,7 @@ def main():
         print(f'没有名字含「{kw}」的顾问单位目录')
         return
     for u in units:
-        for d in sorted(p for p in u.iterdir() if p.is_dir() and '非诉' in p.name):
+        for d in sorted(p for p in u.iterdir() if p.is_dir() and any(k in p.name for k in ('非诉', '法律意见书', '咨询'))):
             # 「2024」「2023年之前」这类年份归档目录不算序号
             subs = [p for p in d.iterdir() if p.is_dir() and re.match(r'\d+', p.name)
                     and not re.match(r'(19|20)\d\d(\D|$)', p.name)]

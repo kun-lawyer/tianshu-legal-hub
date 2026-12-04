@@ -120,6 +120,9 @@ def new_case(case_no, court, text, short, when, time_):
     client = (SUMMONED.search(text) or [None, ''])[1].strip()
     proc = '二审' if '终' in case_no else '再审' if re.search(r'再|监', case_no) else '执行' if '执' in case_no else '一审'
     name = standard_name(short, client) + (cause if cause and cause not in (short or '') else '')
+    if why := ldg.name_problem(name):
+        print(f'- {case_no}：读出的案件名称「{name}」不合标准格式（{why}），未建案，请补当事人后建')
+        return None
     return ldg.add_case({'case_name': name, 'court_case_no': case_no, 'court_name': court or '', 'client_name': client,
                         'cause': cause, 'case_procedure': proc, 'status': '执行阶段' if proc == '执行' else '庭审阶段',
                         'trial_date': when.isoformat(), 'trial_time': time_,
@@ -156,7 +159,8 @@ def main():
         case, how = match_case(cases, case_no, short)
         if not case and case_no and not DRY:
             case, how = new_case(case_no, court, text, short, when, time_), '传票案号新建'
-            cases.append(case)
+            if case:
+                cases.append(case)
         location = ' · '.join(x for x in (court, room) if x)
         sched = {'title': short or p.stem, 'schedule_date': when.isoformat(), 'schedule_time': time_,
                  'schedule_type': '开庭', 'location': location,

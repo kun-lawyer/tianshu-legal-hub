@@ -641,7 +641,9 @@ def new_case_folder(t, g):
         return '', '定不了放哪个单位的诉讼目录（以往没有同一当事人的案子，发件人单位也定不下来）'
     nums = [int(m[1]) for d in root.iterdir() if d.is_dir() and (m := re.match(r'(\d+)', d.name))]
     cause = CAUSE.search(desc)
-    name = BAD_CHARS.sub('', key + (cause[1] if cause and '纠纷' not in key else ''))
+    # 台账已建案的用台账案件名，与面板一致
+    title = t.get('case_name') or key
+    name = BAD_CHARS.sub('', title + (cause[1] if cause and '纠纷' not in title else ''))
     folder = root / f'{max(nums, default=0) + 1}.{name}'
     folder.mkdir()
     return str(folder), why

@@ -1,4 +1,4 @@
-"""按案号、当事人在单次案件、顾问单位两处案件根目录，以及 日志/案件卷宗.json 登记的卷宗里找案件文件夹。只读。
+"""按案号、当事人在单次案件、拟委托案件、顾问单位三处案件根目录，以及 日志/案件卷宗.json 登记的卷宗里找案件文件夹。只读。
 
 用法：python 找案件目录.py <案号或关键词> [更多关键词 ...]
 输出按得分排序的候选目录（最多 8 个）。案号命中目录名或目录内文件名得分最高。
@@ -15,8 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cfg  # noqa: E402
 
 SINGLE = cfg.path('目录.单次案件')
+PENDING = cfg.path('目录.拟委托案件')
 ADVISOR = cfg.path('目录.顾问单位')
 LIT = re.compile(r'诉讼|仲裁|执行|案件|被诉')
+# 诉讼目录下不编号的分组目录（如「仲裁案件」「暂未起诉案件」），里面才是一个个案件
+NEST = re.compile(r'^\d*(仲裁案件|暂未起诉案件)$')
 
 
 def norm(s):
@@ -34,10 +37,11 @@ def registered_dirs():
 
 def case_dirs():
     seen = set()
-    for d in SINGLE.iterdir() if SINGLE and SINGLE.is_dir() else []:
-        if d.is_dir():
-            seen.add(d)
-            yield d
+    for root in (SINGLE, PENDING):
+        for d in root.iterdir() if root and root.is_dir() else []:
+            if d.is_dir():
+                seen.add(d)
+                yield d
     for unit in ADVISOR.iterdir() if ADVISOR and ADVISOR.is_dir() else []:
         if not unit.is_dir() or unit.name.startswith('_'):
             continue
@@ -47,6 +51,11 @@ def case_dirs():
                     if d.is_dir():
                         seen.add(d)
                         yield d
+                        if NEST.match(d.name):
+                            for x in d.iterdir():
+                                if x.is_dir():
+                                    seen.add(x)
+                                    yield x
     for d in registered_dirs():
         if d not in seen:
             yield d

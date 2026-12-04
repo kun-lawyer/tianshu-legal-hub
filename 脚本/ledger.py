@@ -12,7 +12,8 @@
   python ledger.py agenda [--days 30]                        今天起 N 天内的开庭、期限与日程
   python ledger.py update <id> 字段=值 [字段=值 ...] [--confirmed]
   python ledger.py mediate <id> on|off [说明]                标为或取消「调解中」（开庭改出调解准备单）
-  python ledger.py add-case <json 文件>                      新建案件（自动编号 前缀-年-序号）
+  python ledger.py add-case <json 文件>                      新建案件（自动编号 前缀-年-序号）；add-case 与 update 的 case_name
+                                                             须为「我方简称与对方简称XX纠纷（项目名称）」，不合格拒写
   python ledger.py add-schedule <json 文件>                  新建日程；同一场已有则跳过
   python ledger.py cancel-schedule <日程id> <依据>           取消日程（标题加【已取消】，不删记录）；id 见 agenda
   python ledger.py edit-schedule <日程id> <json 文件>        改期、改时段、补地点，JSON 须带 note 说明依据
@@ -66,6 +67,34 @@ CASE_FIELDS = {'case_name', 'case_type', 'case_procedure', 'status', 'priority',
 SCHEDULE_FIELDS = {'title', 'schedule_date', 'schedule_time', 'end_time', 'schedule_type', 'location', 'case_id',
                    'case_name', 'assigned_to', 'assist_to', 'description'}
 DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+# 案件名称标准格式：我方简称与对方简称XX纠纷，有项目的加（项目名称）；不合格式的建案、改名、挂待办一律拒写
+NAME_RULE = re.compile(r'[^诉]{2,40}?与[^诉]{2,80}?(纠纷|之诉|清算)(（[^（）]+）)?')
+NAME_HINT = ('标准格式：我方当事人简称与对方当事人简称XX纠纷，建设工程等有项目的在后面加（项目名称），'
+             '如「甲建设与乙电力建设工程施工合同纠纷（滨河路改造工程）」「丙置业与丁投资房屋买卖合同纠纷」')
+# 地名停用词里的省、市、县全称，当事人简称不该带
+PLACES = '|'.join(re.escape(w) for w in cfg.PLACE_WORDS if w and w[-1] in '省市县区')
+
+
+def name_problem(name):
+    """案件名称不合标准格式时返回原因，合格返回空串。"""
+    n = name or ''
+    if re.search(r'有限责任公司|有限公司|股份公司', n):
+        return '当事人要写简称，不写公司全称'
+    if PLACES and re.search(rf'(^|与|、)({PLACES})', n):
+        return '当事人简称不带省、市、县等地名前缀'
+    if '待补' in n:
+        return '当事人未补全'
+    if re.search(r'一案|案件|案$|[vV][sS]|诉讼$', n):
+        return '不写「诉」「vs」「一案」「案件」'
+    if not NAME_RULE.fullmatch(n):
+        return '不是「我方与对方XX纠纷」的写法（两方用「与」连接，我方在前，末尾是案由）'
+    return ''
+
+
+def check_name(name):
+    why = name_problem(name)
+    if why:
+        die(f'案件名称「{name}」不合规范：{why}。{NAME_HINT}。改好再写。')
 
 
 def die(msg):
@@ -252,6 +281,8 @@ def cmd_update(args):
             die(f'{k} 须为 YYYY-MM-DD')
         if k == 'status' and v not in STATUSES:
             die(f'status 只能是 {STATUSES}')
+        if k == 'case_name':
+            check_name(v)
         patch[k] = v
     if (patch.get('status') == '已结案' or patch.get('close_date')) and not confirmed:
         die('改为已结案或填结案日期须本人确认：先交 ask 卡片，本人确认后再加 --confirmed')
@@ -296,6 +327,7 @@ def add_case(data):
         die(f'不认识的字段：{bad}')
     if not data.get('case_name'):
         die('case_name 必填')
+    check_name(data['case_name'])
     if data.get('status', '待接案') not in STATUSES or data.get('status') == '已结案':
         die('新建案件状态只能是待接案、已立案、庭审阶段、执行阶段')
     cases = get_all('cases')
@@ -633,6 +665,8 @@ def cmd_add_task(args):
         die('title 必填')
     if data.get('due_date') and not DATE.match(data['due_date']):
         die('due_date 须为 YYYY-MM-DD')
+    if data.get('case_name'):
+        check_name(data['case_name'])
     if key:
         add_sub(data, key)
         return
@@ -678,6 +712,8 @@ def cmd_edit_task(args):
         die(f'不允许改的字段：{bad}')
     if not note:
         die('note 必填：写明改了什么、依据什么')
+    if data.get('case_name'):
+        check_name(data['case_name'])
     if data.get('due_date') and not DATE.match(data['due_date']):
         die('due_date 须为 YYYY-MM-DD')
     t = call('GET', f'/api/tables/tasks/{args[0]}')

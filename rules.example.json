@@ -237,7 +237,13 @@
       "to": "assistant",
       "cwd": "D:/tianshu",
       "prompt": "按 手册/微信待办.md 处理。",
-      "group": "wechat-todo"
+      "group": "wechat-todo",
+      "emits": {
+        "source": "local",
+        "types": [
+          "draft.request"
+        ]
+      }
     },
     {
       "name": "飞书助理",

@@ -447,6 +447,9 @@ def cmd_write(args):
         if not name:
             skipped.append(f'{folder}：案件名称为空')
             continue
+        if why := ldg.name_problem(name):
+            skipped.append(f'{name}：案件名称不合规范（{why}），在预览表里改好再写入')
+            continue
         if os.path.normcase(folder) in registered:
             skipped.append(f'{name}：该文件夹已登记过')
             continue

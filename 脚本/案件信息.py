@@ -480,7 +480,7 @@ def cmd_names():
             continue
         folder = folder_of(key, raw, (cases.get(cid) or {}).get('court_case_no') or '')
         # 台账里已是标准格式的（核实后填的），照用，不再改写
-        std = re.fullmatch(r'.{2,30}与.{2,30}纠纷(（[^（）]+）)?', raw)
+        std = not ldg.name_problem(raw)
         title = raw if std else unified(raw, cause, folder, (cases.get(cid) or {}).get('client_name') or '')
         if names.get(key, {}).get('title') != title:
             names[key] = {'title': title, 'raw': raw}

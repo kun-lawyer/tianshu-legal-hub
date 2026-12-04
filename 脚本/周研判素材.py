@@ -185,6 +185,15 @@ def main():
         md += [f'## {titles[k]}（{len(items)}）'] + [f'- {x}' for x in items] + ['']
     md += [f'## 14 天内开庭但对不上在办案件（{len(orphan)}）'] + [f'- {x}' for x in orphan] + ['']
     md += [f'## 清单外近 30 天新建的案件目录（{len(fresh)}）'] + [f'- {x}' for x in fresh] + ['']
+    try:
+        md += load('wait', '等我统计.py').markdown(7)
+    except Exception as e:  # noqa: BLE001
+        md += ['## 卡在本人的事', f'没统计成：{str(e)[:120]}', '']
+    try:
+        stale = load('deps', '底稿依赖.py').check([r['完整路径'] for r in rows])
+        md += [f'## 依据改过、衍生文书待复查（{len(stale)}）'] + [f'- {x}' for x in stale] + ['']
+    except Exception as e:  # noqa: BLE001
+        md += ['## 依据改过、衍生文书待复查', f'没查成：{str(e)[:120]}', '']
     md += ['## 全部在办案件'] + out
     path.write_text('\n'.join(md) + '\n', encoding='utf-8')
     print(f'素材已写入 {path}：在办 {len(rows)} 件，' + '，'.join(f'{titles[k]} {len(v)}' for k, v in flags.items()) +

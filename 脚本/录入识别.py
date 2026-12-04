@@ -457,6 +457,8 @@ def apply(b):
         or next((c for c in cases if name and c.get('case_name') == name), None)
     new = {k: (b.get(k) or '').strip() for k in ('court_case_no', 'court_name', 'client_name', 'opponent_name', 'cause')}
     if not case and name and b.get('create') == '是':
+        if why := ldg.name_problem(name):
+            raise ValueError(f'案件名称「{name}」不合规范：{why}。{ldg.NAME_HINT}')
         data = {'case_name': name, **{k: v for k, v in new.items() if v},
                 'case_procedure': imp.procedure(new['court_case_no'], new['court_name']),
                 'case_type': imp.case_type(new['court_case_no'], new['court_name']),
