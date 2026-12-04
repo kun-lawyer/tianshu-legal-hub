@@ -5,10 +5,11 @@
 
 SkillHub 只收部分文本类型，拒收 .gitignore、无扩展名文件、脚本类（.ps1、.cmd 等）和点开头的路径。
 本脚本不改源码，只在副本里改名：不收的文件加 .skillhub.txt 后缀，点开头的目录或文件名改成 dot_ 开头，
-对应关系写进 还原清单.json；取用时按 SKILL.md 里的一条 PowerShell 命令还原，得到与 GitHub 完全相同的程序。
+对应关系写进 还原清单.json；超过 200 个文件时，附带 skill 从文件最多的起依次合成 合包-<名>.json（base64）；取用时按 SKILL.md 里的一条 PowerShell 命令还原，得到与 GitHub 完全相同的程序。
 .gitignore 不打包；图文介绍的配图不打包，改为引用 GitHub 上的原图。
 """
 import argparse
+import base64
 import json
 import re
 import shutil
@@ -16,6 +17,7 @@ import subprocess
 import sys
 import urllib.parse
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -57,22 +59,34 @@ git -C "<程序目录>" rev-parse HEAD
 
 本次功能和已知限制见 [更新说明](更新说明.md)。macOS 尚未真机验证。项目自有部分采用 MIT，见 [许可](LICENSE.txt)；完整源码附带的第三方组件保留其原许可。
 '''
+BUNDLE = '合包-{}.json'
+# PowerShell 5.1 的 ConvertFrom-Json 最多读约 2M 字符，每个合包控制在这以下
+MAX_BUNDLE = 1_900_000
 RESTORE = ("$m = Get-Content -Raw -Encoding UTF8 .\\还原清单.json | ConvertFrom-Json; "
            "foreach ($p in $m.PSObject.Properties) { $d = Split-Path $p.Value; "
            "if ($d) { New-Item -ItemType Directory -Force $d | Out-Null }; "
-           "Move-Item -LiteralPath $p.Name -Destination $p.Value -Force }; Remove-Item .\\还原清单.json")
+           "Move-Item -LiteralPath $p.Name -Destination $p.Value -Force }; Remove-Item .\\还原清单.json; "
+           "foreach ($f in Get-ChildItem .\\合包-*.json) { $b = Get-Content -Raw -Encoding UTF8 $f.FullName | ConvertFrom-Json; "
+           "foreach ($p in $b.PSObject.Properties) { $d = Split-Path $p.Name; "
+           "if ($d) { New-Item -ItemType Directory -Force $d | Out-Null }; "
+           "[IO.File]::WriteAllBytes((Join-Path $PWD.Path $p.Name), [Convert]::FromBase64String($p.Value)) }; "
+           "Remove-Item $f.FullName }")
 # macOS 自带 python3，用它还原，并把 shell 脚本恢复为可执行
-RESTORE_MAC = ("python3 -c \"import json,os,shutil; m=json.load(open('还原清单.json',encoding='utf-8')); "
+RESTORE_MAC = ("python3 -c \"import json,os,shutil,glob,base64; m=json.load(open('还原清单.json',encoding='utf-8')); "
                "[(os.makedirs(os.path.dirname(v) or '.',exist_ok=True), shutil.move(k,v), "
-               "v.endswith(('.sh','.command')) and os.chmod(v,0o755)) for k,v in m.items()]; os.remove('还原清单.json')\"")
+               "v.endswith(('.sh','.command')) and os.chmod(v,0o755)) for k,v in m.items()]; os.remove('还原清单.json'); "
+               "[(os.makedirs(os.path.dirname(k) or '.',exist_ok=True), open(k,'wb').write(base64.b64decode(v)), "
+               "k.endswith(('.sh','.command')) and os.chmod(k,0o755)) "
+               "for f in glob.glob('合包-*.json') for k,v in json.load(open(f,encoding='utf-8')).items()]; "
+               "[os.remove(f) for f in glob.glob('合包-*.json')]\"")
 GUIDE = '''
 ## 首次使用：把程序放到工作目录
 
-本 skill 自带完整程序。为符合 SkillHub 的文件类型限制，安装脚本、网页面板等几个文件打包时改了名，用前要还原：
+本 skill 自带完整程序。为符合 SkillHub 的文件类型和文件数限制，安装脚本、网页面板等文件打包时改了名，附带的部分 skill 合成了 `合包-*.json`，用前要还原：
 
 1. 问用户把程序放在哪，没有偏好用 `%USERPROFILE%\\tianshu-legal-hub`（macOS 用 `~/tianshu-legal-hub`）。不要直接在 skill 目录里运行：安装会在程序目录里建虚拟环境、日志和报告。
 2. 把本 skill 目录（这份 SKILL.md 所在的文件夹）整个复制过去：Windows 用 `Copy-Item -Recurse -Force "<skill 目录>\\*" "<程序目录>"`，macOS 用 `cp -R "<skill 目录>/." "<程序目录>"`。
-3. 在程序目录运行下面这条命令，按 `还原清单.json` 把文件改回原名。Windows 用 PowerShell（5.1 和 7 都可以）：
+3. 在程序目录运行下面这条命令，按 `还原清单.json` 把文件改回原名，并把 `合包-*.json` 里的文件解出来。Windows 用 PowerShell（5.1 和 7 都可以）：
 
 ```powershell
 {restore}
@@ -169,11 +183,25 @@ def main():
         build_entry(out, a.version, gh)
         return
     raw = f'https://raw.githubusercontent.com/{gh}/main/' if gh else ''
-    manifest, skipped = {}, []
+    manifest, skipped, rels = {}, [], []
     for rel in tracked_files():
         name = rel.split('/')[-1]
         if name == '.gitignore' or (rel.startswith('docs/') and rel.lower().endswith('.png')):
             skipped.append(rel)
+        else:
+            rels.append(rel)
+    # 超过文件数上限时，把附带 skill 按文件多少依次合成一个 合包 JSON（base64），还原时解出
+    groups = Counter('/'.join(r.split('/')[:2]) for r in rels if r.startswith('skills/') and r.count('/') >= 2)
+    bundles, count = {}, len(rels) + 1
+    for g, n in groups.most_common():
+        if count <= MAX_FILES:
+            break
+        bundles[g] = {}
+        count -= n - 1
+    for rel in rels:
+        g = '/'.join(rel.split('/')[:2])
+        if g in bundles:
+            bundles[g][rel] = base64.b64encode((REPO / rel).read_bytes()).decode('ascii')
             continue
         new, restore = target(rel)
         dst = out / new
@@ -181,6 +209,12 @@ def main():
         shutil.copy2(REPO / rel, dst)
         if restore:
             manifest[new] = rel
+    too_big = []
+    for g, files in bundles.items():
+        text = json.dumps(files, ensure_ascii=False, indent=0)
+        (out / BUNDLE.format(g.split('/')[1])).write_text(text, encoding='utf-8')
+        if len(text) > MAX_BUNDLE:
+            too_big.append(g)
     # 配图改引用 GitHub 原图
     quote = lambda p: urllib.parse.quote(p)
     for md in [out / 'README.md', *out.glob('docs/**/*.md')]:
@@ -218,12 +252,22 @@ def main():
     print(f'文件 {len(files)} 个，{size / 1024:.0f} KB，最深 {depth} 层；改名待还原 {len(manifest)} 个，未打包 {len(skipped)} 个')
     for k, v in manifest.items():
         print(f'   {k}  ←  {v}')
+    for g, fs in bundles.items():
+        print(f'   {BUNDLE.format(g.split("/")[1])}  ←  {g}（{len(fs)} 个文件）')
     print('不合规文件：', bad or '无', '｜非 UTF-8 文本：', not_utf8 or '无')
     print('版本：', re.search(r'^version: (.*)$', t, re.M)[1])
     over_limit = len(files) > MAX_FILES or size > MAX_BYTES
     if over_limit:
         print('超过 SkillHub 的 200 文件或 10 MB 限制，请加 --entry 生成安装入口。')
-    sys.exit(1 if bad or not_utf8 or over_limit else 0)
+    if too_big:
+        print('合包超过 PowerShell 5.1 能读的大小：', too_big)
+    if bad or not_utf8 or over_limit or too_big:
+        sys.exit(1)
+    archive = out.parent / (out.name + '.zip')
+    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
+        for path in sorted(files):
+            z.write(path, path.relative_to(out).as_posix())
+    print(f'上传包：{archive}（{archive.stat().st_size / 1024:.0f} KB）')
 
 
 if __name__ == '__main__':
