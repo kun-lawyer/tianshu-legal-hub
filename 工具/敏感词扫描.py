@@ -17,7 +17,8 @@ TEXT = {'.py', '.md', '.json', '.html', '.js', '.ts', '.txt', '.ps1', '.cmd', '.
         '.cfg', ''}
 PATTERNS = {
     '手机号': re.compile(r'(?<!\d)1[3-9]\d{9}(?!\d)'),
-    '身份证号': re.compile(r'(?<!\d)\d{17}[\dXx](?!\d)'),
+    # 小数点后的长串（面板里 three.js 的浮点常量）不算
+    '身份证号': re.compile(r'(?<![\d.])\d{17}[\dXx](?!\d)'),
     '微信号': re.compile(r'wxid_[a-z0-9]{6,}'),
     '飞书 open_id': re.compile(r'\bou_[0-9a-f]{20,}'),
     '本机用户路径': re.compile(r'[Cc]:[\\/]+Users[\\/]+(?!Public|<|你的用户名|xxx)[^\\/\s"\']+'),

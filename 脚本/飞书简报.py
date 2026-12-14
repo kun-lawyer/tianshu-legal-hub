@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cfg  # noqa: E402
 
-BJ = dt.timezone(dt.timedelta(hours=8))
+BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
 TODAY = dt.datetime.now(BJ).date()
 WEEK = '一二三四五六日'
 MANIFEST = cfg.path('目录.送审收件清单')
@@ -74,6 +74,13 @@ def agenda_lines(rows, lo, hi, info=None):
     return out
 
 
+def _parse_date(s):
+    try:
+        return dt.date.fromisoformat(str(s)[:10]) if s else None
+    except ValueError:
+        return None
+
+
 def task_lines(tasks, horizon=3):
     """逾期、今天和 horizon 天内到期的逐条列（案件总任务列到分支），其余只计数。"""
     out, rest = [], 0
@@ -83,11 +90,12 @@ def task_lines(tasks, horizon=3):
             else [(t.get('due_date') or '', t['title'], t.get('assigned_to') or '', t.get('priority') or '')]
         head = t.get('case_key') or (t.get('case_name') if subs else '')
         for due, title, who, pri in items:
-            left = (dt.date.fromisoformat(due) - TODAY).days if due else None
+            d = _parse_date(due)
+            left = (d - TODAY).days if d else None
             if left is None or left > horizon:
                 rest += 1
                 continue
-            tag = f'已逾期 {-left} 天' if left < 0 else '今天到期' if left == 0 else f'{due[5:]} 到期'
+            tag = f'已逾期 {-left} 天' if left < 0 else '今天到期' if left == 0 else f'{due[5:10]} 到期'
             out.append(f"- {'🔴' if left <= 0 else '🟠'} {tag}｜{'【' + head + '】' if head else ''}{title}"
                        f"{'｜' + who if who and who != cfg.ME else ''}{'｜急' if pri == '高' else ''}")
     return out, rest
@@ -194,15 +202,35 @@ def evening_md(rows, tasks, state=None, error=''):
     return '\n'.join(md)
 
 
-def hub_state():
+def hub_state(since=None):
     import urllib.request
     hub = cfg.hub_config()
-    req = urllib.request.Request(hub['url'].rstrip('/') + '/v1/state', headers={'Authorization': f"Bearer {hub['owner']}"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return json.loads(r.read())
-    except (OSError, ValueError):
-        return None
+    base = hub['url'].rstrip('/') + '/v1/state'
+    headers = {'Authorization': f"Bearer {hub['owner']}"}
+    at = lambda s: dt.datetime.fromisoformat(s.replace('Z', '+00:00'))  # noqa: E731
+    first, runs, before = None, {}, None
+    for _ in range(30 if since else 1):
+        req = urllib.request.Request(base + (f'?before={before}' if before else ''), headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                s = json.loads(r.read())
+        except (OSError, ValueError):
+            return first
+        if first is None:
+            first = s
+        batch = s.get('runs') or []
+        runs.update((r['id'], r) for r in batch)
+        if not since or not s.get('hasMore') or not batch:
+            break
+        times = [at(r['createdAt']) for r in batch if r.get('createdAt')]
+        if not times or min(times) < since:
+            break
+        before = s.get('nextBefore')
+        if not before:
+            break
+    if first is not None:
+        first['runs'] = list(runs.values())
+    return first
 
 
 def send(md):

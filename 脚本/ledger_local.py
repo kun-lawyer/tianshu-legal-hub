@@ -21,10 +21,13 @@ class NotFound(Exception):
 
 def _db(path):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    # 面板和定时脚本会同时读写，等锁而不是报错
-    con = sqlite3.connect(path, timeout=30)
+    # 面板和定时脚本会同时读写，开启 WAL 并等锁而不是报错
+    con = sqlite3.connect(path, timeout=30, isolation_level=None)
+    con.execute('PRAGMA busy_timeout=30000')
+    con.execute('PRAGMA journal_mode=WAL')
     con.execute('CREATE TABLE IF NOT EXISTS rows (seq INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, '
                 'id TEXT NOT NULL, data TEXT NOT NULL, UNIQUE (tbl, id))')
+    con.execute('CREATE INDEX IF NOT EXISTS idx_rows_tbl_seq ON rows (tbl, seq)')
     return con
 
 
@@ -39,8 +42,10 @@ def _do(con, method, tbl, rid, query, body, now):
     if method == 'GET' and rid is None:
         q = urllib.parse.parse_qs(query)
         limit, offset = int(q.get('limit', ['1000'])[0]), int(q.get('offset', ['0'])[0])
-        rows = [json.loads(r[0]) for r in con.execute('SELECT data FROM rows WHERE tbl = ? ORDER BY seq', (tbl,))]
-        return {'data': rows[offset:offset + limit], 'total': len(rows)}
+        total = con.execute('SELECT COUNT(*) FROM rows WHERE tbl = ?', (tbl,)).fetchone()[0]
+        rows = [json.loads(r[0]) for r in con.execute(
+            'SELECT data FROM rows WHERE tbl = ? ORDER BY seq LIMIT ? OFFSET ?', (tbl, limit, offset))]
+        return {'data': rows, 'total': total}
     if method == 'GET':
         return {'data': _get(con, tbl, rid)}
     if method == 'POST' and rid is None:
@@ -61,8 +66,17 @@ def call(path, method, url, body, tz):
         raise NotFound(f'本机台账不支持 {method} {url}')
     now = dt.datetime.now(tz).strftime('%Y-%m-%d %H:%M:%S')
     con = _db(path)
+    writing = method in ('POST', 'PATCH')
     try:
-        with con:
-            return _do(con, method, parts[2], parts[3] if len(parts) == 4 else None, u.query, body, now)
+        if writing:
+            con.execute('BEGIN IMMEDIATE')
+        res = _do(con, method, parts[2], parts[3] if len(parts) == 4 else None, u.query, body, now)
+        if writing:
+            con.execute('COMMIT')
+        return res
+    except BaseException:
+        if writing and con.in_transaction:
+            con.execute('ROLLBACK')
+        raise
     finally:
         con.close()

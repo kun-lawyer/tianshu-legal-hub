@@ -28,6 +28,13 @@ OUT_DIR = Path(__file__).resolve().parent.parent / '晨报'
 HORIZON = 30
 
 
+def _parse_date(s):
+    try:
+        return dt.date.fromisoformat(str(s)[:10]) if s else None
+    except ValueError:
+        return None
+
+
 def agenda(days=HORIZON, extra=()):
     """从案件台账取开庭、期限与日程。同一场开庭常在案件和日程里各登一次，同日同时的开庭只留一条。"""
     run = subprocess.run([sys.executable, str(JWXT), 'agenda', '--days', str(days), *extra], capture_output=True,
@@ -39,7 +46,9 @@ def agenda(days=HORIZON, extra=()):
     items.sort(key=lambda x: (x[0], x[1], x[2] != '开庭' or not RE_CASE_NO.search(x[4] or '')))
     rows, hearings = [], []
     for day, time, label, title, extra, ref, *more in items:
-        d = dt.date.fromisoformat(day)
+        d = _parse_date(day)
+        if not d:
+            continue
         # 第 5 项：这一行背后的 台账 记录（面板编辑用），合并的开庭会有多条
         rec = {'kind': more[0], 'id': more[1], 'field': more[2], 'date': day, 'time': time, 'title': title,
                'location': extra, 'case_id': ref,
@@ -145,15 +154,17 @@ def main():
         md.append('没有未完成的待办。')
     for t in tasks or []:
         due = t.get('due_date') or ''
-        left = (dt.date.fromisoformat(due) - TODAY).days if due else None
+        dd = _parse_date(due)
+        left = (dd - TODAY).days if dd else None
         flag = mark(left) if left is not None else '⚪ 无截止日'
         who = t.get('assigned_to') or ''
         md.append(f"- {flag}｜{due or '未定'}｜{t['title']}{('｜' + who) if who and who != cfg.ME else ''}")
         for s in t.get('subtasks') or []:
             if not s['done']:
                 sd = s.get('due_date') or ''
+                sdd = _parse_date(sd)
                 sw = s.get('assigned_to') or ''
-                md.append(f"  - {mark((dt.date.fromisoformat(sd) - TODAY).days) if sd else '⚪'}｜{sd or '未定'}｜"
+                md.append(f"  - {mark((sdd - TODAY).days) if sdd else '⚪'}｜{sd or '未定'}｜"
                           f"{s['title']}{('｜' + sw) if sw and sw != cfg.ME else ''}")
     if INBOX_MANIFEST:
         md += ['', '## 顾问单位送审']
@@ -180,7 +191,8 @@ def main():
         fs = importlib.util.spec_from_file_location('feishu_brief', Path(__file__).resolve().parent / '飞书简报.py')
         fsm = importlib.util.module_from_spec(fs)
         fs.loader.exec_module(fsm)
-        sent = fsm.send(fsm.morning_md(rows or [], tasks, fsm.hub_state(), error or ''))
+        since = dt.datetime.combine(TODAY - dt.timedelta(days=1), dt.time(18, 5), BJ)
+        sent = fsm.send(fsm.morning_md(rows or [], tasks, fsm.hub_state(since), error or ''))
     except Exception as e:  # noqa: BLE001
         sent = str(e)[:200]
     urgent = [r for r in rows if r[0] <= 7]

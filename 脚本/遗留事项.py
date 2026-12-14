@@ -37,7 +37,7 @@ BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
 TODAY = dt.datetime.now(BJ).date()
 DAYS = 14
 SHOW = 15
-HEAD = re.compile(r'^##\s*(未完成|待确认|待办|遗留)')
+HEAD = re.compile(r'^#{2,3}\s*(未完成|待确认|待办|遗留)')
 # 日期后最多隔一个钟点或星期，紧跟交、前、截止、到期；「8.3898 万元交」「13.1(c)签约前」这类不算
 DUE = re.compile(r'(?<![\d.])(?:(20\d\d)[-年])?(\d{1,2})(?:[-月](\d{1,2})日?)(?:\s*\d{1,2}[时:：]\d{0,2}分?)?'
                  r'(?:\s*周[一二三四五六日])?\s*(?:交|前|截止|到期|之前|以前)'
@@ -79,7 +79,9 @@ def load():
 
 def save(s):
     STATE.parent.mkdir(exist_ok=True)
-    STATE.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp = STATE.with_name(f'{STATE.name}.{os.getpid()}.tmp')
+    tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding='utf-8')
+    os.replace(tmp, STATE)
 
 
 def records():
@@ -96,7 +98,7 @@ def records():
 def items_of(p):
     out, on = [], False
     for line in p.read_text(encoding='utf-8', errors='ignore').splitlines():
-        if line.startswith('## '):
+        if re.match(r'^#{2,3}\s+', line):
             on = bool(HEAD.match(line))
             continue
         if not on:
@@ -111,10 +113,22 @@ def items_of(p):
 
 def due_of(text):
     for m in DUE.finditer(text):
+        y, mth, day = int(m[1] or TODAY.year), int(m[2]), int(m[3])
         try:
-            d = dt.date(int(m[1] or TODAY.year), int(m[2]), int(m[3]))
+            d = dt.date(y, mth, day)
         except ValueError:
-            continue
+            if not m[1]:
+                try:
+                    d = dt.date(TODAY.year + 1, mth, day)
+                except ValueError:
+                    continue
+            else:
+                continue
+        if not m[1] and d < TODAY - dt.timedelta(days=7):
+            try:
+                d = d.replace(year=d.year + 1)
+            except ValueError:
+                continue
         if 0 <= (d - TODAY).days <= AHEAD:
             return d
     return None
@@ -171,7 +185,7 @@ def add_task(item, due, rec):
                            encoding='utf-8', errors='replace', timeout=120)
     finally:
         os.unlink(f.name)
-    return (r.stdout or r.stderr).strip()
+    return r.returncode == 0, (r.stdout or r.stderr).strip()
 
 
 def scan(make_tasks=True, show=SHOW):
@@ -187,10 +201,15 @@ def scan(make_tasks=True, show=SHOW):
                 if not due or key in s['tasks']:
                     continue
                 tasks = open_tasks() if tasks is None else tasks
-                res = '已有同日相近待办，未建' if already(it, due, rec, tasks) else add_task(it, due, rec)
-                s['tasks'][key] = {'title': it[:60], 'due': due.isoformat(), 'from': str(rec), 'result': res[:120],
-                                   'at': dt.datetime.now(BJ).strftime('%Y-%m-%d %H:%M')}
-                created.append(f"{due.month}-{due.day}｜{it[:50]}（{short(rec.parent)}）｜{res[:40]}")
+                if already(it, due, rec, tasks):
+                    ok, res = True, '已有同日相近待办，未建'
+                else:
+                    ok, res = add_task(it, due, rec)
+                if ok:
+                    s['tasks'][key] = {'title': it[:60], 'due': due.isoformat(), 'from': str(rec), 'result': res[:120],
+                                       'at': dt.datetime.now(BJ).strftime('%Y-%m-%d %H:%M')}
+                tag = res[:40] if ok else f'⚠️ 未建成：{res[:60]}'
+                created.append(f"{due.month}-{due.day}｜{it[:50]}（{short(rec.parent)}）｜{tag}")
     latest = {}
     for rec in recs:
         if rec.parent not in latest or rec.name > latest[rec.parent].name:

@@ -33,13 +33,6 @@ OUT_DIR = HERE.parent / '晚报'
 CONFIG = cfg.hub_config()
 
 
-def hub_state():
-    req = urllib.request.Request(CONFIG['url'].rstrip('/') + '/v1/state',
-                                 headers={'Authorization': f"Bearer {CONFIG['owner']}"})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return json.loads(r.read())
-
-
 def bj_date(iso):
     return dt.datetime.fromisoformat(iso.replace('Z', '+00:00')).astimezone(BJ).date() if iso else None
 
@@ -67,13 +60,14 @@ def main():
 
     # 今日自动化与待你决定
     md += ['## 中台今天']
-    try:
-        s = hub_state()
-        runs = [r for r in s.get('runs', []) if bj_date(r.get('finishedAt') or r.get('createdAt')) == TODAY]
+    start = dt.datetime.combine(TODAY, dt.time(), BJ)
+    s = fsm.hub_state(start)
+    if s:
+        runs = sorted(fsm.runs_since(s, start), key=lambda r: r['id'])
         stopped = [r for r in runs if r.get('state') == 'cancelled' and not r.get('error')]
-        failed = [r for r in runs if r.get('error')]
+        failed = [r for r in runs if r.get('error') and r.get('state') != 'cancelled']
         # 只列办成了事的，不报轮次和 Token（本人 2026-11-17 定：没用）
-        worked = [r for r in runs if fsm.useful(r)]
+        worked = [r for r in runs if fsm.useful(r) and r['rule'] not in fsm.QUIET]
         md += [f"- {r['rule']}：{fsm.summary_of(r)}" for r in worked] or ['今天没有实际办成的事。']
         for r in failed:
             md.append(f"- ⚠️ {r['rule']} 第 {r['id']} 轮没跑成：{r.get('error') or ''}")
@@ -90,8 +84,8 @@ def main():
         card_lines.append(f"中台今天办成 {len(worked)} 件事" + (f"，{len(failed)} 轮没跑成" if failed else ''))
         if waiting:
             card_lines.append(f"等你决定 {len(waiting)} 件{age}：" + '；'.join(c['title'] for c in waiting[:5]))
-    except OSError as e:
-        md.append(f'⚠️ 读不到中台状态：{e}')
+    else:
+        md.append('⚠️ 读不到中台状态')
 
     # 各文件夹工作记录里的未完成事项：有明确期限的已转待办，其余按文件夹列（本人 2026-11-17 定）
     left_md = []
@@ -131,7 +125,7 @@ def main():
 
     # 飞书发详细版（按手机排版）；卡片只留摘要，规则里已设只投桌面通知，不在飞书重复
     try:
-        sent = fsm.send(fsm.evening_md(rows or [], morning.open_tasks(), fsm.hub_state(), error or '') + '\n'.join(left_md))
+        sent = fsm.send(fsm.evening_md(rows or [], morning.open_tasks(), s, error or '') + '\n'.join(left_md))
     except Exception as e:  # noqa: BLE001
         sent = str(e)[:200]
     card_lines.append(f'全文：{out}')

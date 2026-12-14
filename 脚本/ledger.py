@@ -105,16 +105,22 @@ def die(msg):
 def token(fresh=False):
     cache = HOME / 'token.json'
     if not fresh and cache.exists():
-        t = json.loads(cache.read_text(encoding='utf-8'))
-        if t.get('expires', 0) > time.time() + 300:
-            return t['token']
+        try:
+            t = json.loads(cache.read_text(encoding='utf-8'))
+            if t.get('expires', 0) > time.time() + 300:
+                return t['token']
+        except (OSError, ValueError):
+            pass
     body = json.dumps({'username': CRED['username'], 'password': CRED['password']}).encode('utf-8')
     req = urllib.request.Request(BASE + '/api/auth/login', data=body, method='POST',
                                  headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=30) as r:
         res = json.loads(r.read())
-    cache.write_text(json.dumps({'token': res['token'], 'expires': time.time() + res.get('expiresIn', 86400)}),
-                     encoding='utf-8')
+    import os, threading
+    tmp = cache.with_name(f'token.{os.getpid()}.{threading.get_ident()}.tmp')
+    tmp.write_text(json.dumps({'token': res['token'], 'expires': time.time() + res.get('expiresIn', 86400)}),
+                   encoding='utf-8')
+    os.replace(tmp, cache)
     return res['token']
 
 
@@ -305,14 +311,13 @@ def cmd_update(args):
 
 
 def same(stored, want):
-    """网站把金额存成 '7000000.00'，按数值比；其余按字符串比。"""
-    s = '' if stored is None else str(stored)
-    if s == want:
+    """网站把金额存成 '7000000.00'，按数值比；其余按字符串比（带前导零的编号不按数值比）。"""
+    s, w = '' if stored is None else str(stored), '' if want is None else str(want)
+    if s == w:
         return True
-    try:
-        return float(s) == float(want)
-    except ValueError:
+    if not (re.fullmatch(r'-?(?:0|[1-9]\d*)(?:\.\d+)?', s) and re.fullmatch(r'-?(?:0|[1-9]\d*)(?:\.\d+)?', w)):
         return False
+    return float(s) == float(w)
 
 
 def cmd_add_case(args):
@@ -396,23 +401,36 @@ def get_schedule(sid):
     return s.get('data', s) if isinstance(s, dict) else s
 
 
+def _resolve_case(case_id):
+    if not case_id:
+        return None
+    prefix = f"{cfg.get('台账.案件编号前缀', 'AJ')}-"
+    if str(case_id).startswith(prefix) or re.match(r'^[A-Z]{2,6}-\d{4}-', str(case_id)):
+        return next((c for c in get_all('cases') if c.get('case_number') == case_id or c.get('id') == case_id), None)
+    case = call('GET', f'/api/tables/cases/{case_id}')
+    return case.get('data', case) if isinstance(case, dict) else case
+
+
 def resync_trial(case_id):
     """案件卡开庭日那天该案的开庭日程全已取消的，改到下一场未取消的将来开庭，没有就清空；返回改动或 None。
     起因：某案原定那场已取消、新传票的开庭已入日程，案件卡仍停在原日期。"""
-    case = call('GET', f'/api/tables/cases/{case_id}')
-    case = case.get('data', case) if isinstance(case, dict) else case
-    d = case.get('trial_date') or ''
+    case = _resolve_case(case_id)
+    if not case:
+        return None
+    cid = case['id']
+    refs = {cid, case.get('case_number')} - {None, ''}
+    d = (case.get('trial_date') or '')[:10]
     if not d:
         return None
     dead = lambda s: (s.get('title') or '').startswith('【已取消】')
-    mine = [s for s in get_all('schedules') if s.get('case_id') == case_id and s.get('schedule_type') == '开庭']
-    same = [s for s in mine if s.get('schedule_date') == d]
+    mine = [s for s in get_all('schedules') if s.get('case_id') in refs and s.get('schedule_type') == '开庭']
+    same = [s for s in mine if (s.get('schedule_date') or '')[:10] == d]
     if not same or not all(dead(s) for s in same):
         return None
-    live = sorted(((s['schedule_date'], s.get('schedule_time') or '') for s in mine
-                   if not dead(s) and s['schedule_date'] >= str(TODAY)))
+    live = sorted((((s.get('schedule_date') or '')[:10], s.get('schedule_time') or '') for s in mine
+                   if not dead(s) and (s.get('schedule_date') or '')[:10] >= str(TODAY)))
     patch = {'trial_date': live[0][0], 'trial_time': live[0][1]} if live else {'trial_date': '', 'trial_time': ''}
-    call('PATCH', f'/api/tables/cases/{case_id}', patch)
+    call('PATCH', f'/api/tables/cases/{cid}', patch)
     log(case, f"天枢中台：{d} {case.get('trial_time') or ''} 那场开庭已取消，案件开庭改为 "
               f"{patch['trial_date'] or '空'} {patch['trial_time']}")
     return patch
@@ -543,12 +561,13 @@ def add_sub(data, key):
     for s in subs:
         if not s['done'] and len(g & grams(s['title'])) >= max(3, len(g) // 2):
             print('该案已有相近的未办分支，未重复挂入：', parent['id'], s['title'])
-            return
+            return False
     subs.append(sub)
     # 总任务按第一个分支建，第一个分支没对上案件的，后来分支带了案件名要补回总任务，面板靠它换标准名称和案号
     fill = {k: data[k] for k in ('case_id', 'case_name', 'client_name') if data.get(k) and not parent.get(k)}
     save_group(parent, head, subs, tail, fill)
     print(f"已挂到【{group_key(parent)}】下（任务 {parent['id']}，第 {len(subs)} 项）：{sub['title']}")
+    return True
 
 
 def sub_done(tid, no, note=''):
@@ -694,8 +713,11 @@ def cmd_group_task(args):
     if t.get('status') not in OPEN:
         die(f"这条待办已是「{t.get('status')}」，不用并")
     key = ' '.join(args[1:])
-    add_sub({k: t.get(k) for k in ('title', 'due_date', 'priority', 'assigned_to', 'description', 'case_id',
-                                   'case_name', 'client_name')}, key)
+    added = add_sub({k: t.get(k) for k in ('title', 'due_date', 'priority', 'assigned_to', 'description', 'case_id',
+                                           'case_name', 'client_name')}, key)
+    if not added:
+        print('未挂入目标总任务，保留原待办未取消，请人工核对是否重复')
+        return
     call('PATCH', f"/api/tables/tasks/{t['id']}", {
         'status': '已取消', 'description': (t.get('description') or '') + f'\n[天枢中台 {TODAY}] 已并入【{key}】案件待办'})
 

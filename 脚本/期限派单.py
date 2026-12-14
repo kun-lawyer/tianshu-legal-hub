@@ -38,12 +38,14 @@ def main():
         events.append({'id': f'deadline-{digest}', 'type': 'draft.request', 'subject': f'draft-{case_id or digest}',
                        'summary': f'出稿：{what.split()[0]} {day.month}月{day.day}日 {name}'[:200],
                        'detail': json.dumps(detail, ensure_ascii=False)})
-        done[key] = dt.datetime.now().isoformat(timespec='minutes')
+        done[key] = dt.datetime.now(morning.BJ).isoformat(timespec='minutes')
     if not events:
         print('没事可做：三天内的期限都已派过')
         return
     STATE.parent.mkdir(exist_ok=True)
-    STATE.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp = STATE.with_suffix('.tmp')
+    tmp.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp.replace(STATE)
     print(f'派出 {len(events)} 个期限的出稿：' + '；'.join(e['summary'][3:] for e in events))
     print()
     print('```agent-autoloop')

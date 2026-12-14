@@ -111,9 +111,6 @@ def open_tasks():
 
 # ===== 微信库 =====
 
-# 解密出的临时库在被打开时 Windows 不让覆盖：定时任务在这里换目录，面板在 server.py 里换，与微信摘取的 wx_live 分开
-if __name__ == '__main__':
-    微信库.LIVE = 微信库.LIVE.with_name('wx_live_mat_auto')
 _lock = threading.Lock()
 _cache = {}
 
@@ -672,32 +669,48 @@ def summons(path, b):
     if SUMMONS_DIR is None or path.suffix.lower() not in ('.pdf', '.jpg', '.jpeg', '.png'):
         return ''
     import pymupdf as fitz
-    src = fitz.open(path)
-    doc = src if src.is_pdf else fitz.open('pdf', src.convert_to_pdf())
-    head = fitz.open()
-    head.insert_pdf(doc, to_page=min(len(doc), 10) - 1)
-    if len(head) > 1 and not (re.search(r'传\s*票', t := doc_text(head)) and '应到' in t):
+    src = doc = head = None
+    try:
+        src = fitz.open(path)
+        doc = src if src.is_pdf else fitz.open('pdf', src.convert_to_pdf())
+        head = fitz.open()
+        head.insert_pdf(doc, to_page=min(len(doc), 10) - 1)
+        if len(head) > 1 and not (re.search(r'传\s*票', t := doc_text(head)) and '应到' in t):
+            return ''
+        for i in range(len(head)):
+            one = fitz.open()
+            try:
+                one.insert_pdf(head, from_page=i, to_page=i)
+                text = doc_text(one)
+            finally:
+                one.close()
+            m = re.search(r'传\s*票', text) and WHEN.search(text)
+            if not m:
+                continue
+            y, mo, d, h, mi = int(m[1]), int(m[2]), int(m[3]), int(m[4]), int(m[5] or 0)
+            try:
+                hearing_date = dt.date(y, mo, d)
+            except ValueError:
+                continue
+            if hearing_date < dt.datetime.now(BJ).date():
+                return f'传票 {path.name} 第 {i + 1} 页：{mo}月{d}日的开庭已过，不另存'
+            key = b.get('case_key') or re.sub(r'^\d+\.?', '', Path(b['folder']).name)
+            prefix = f'{mo}.{d}-{h}：{mi:02d}'
+            words = parties(key)
+            dup = [p for p in SUMMONS_DIR.rglob(prefix + '*') if not words or any(w in p.name for w in words)]
+            if dup:
+                return f'传票 {path.name} 第 {i + 1} 页：传票文件夹里已有 {dup[0].name}'
+            dst = SUMMONS_DIR / f"{prefix}（{key.replace('诉', 'VS')}）.jpg"
+            head[i].get_pixmap(dpi=200).save(dst, jpg_quality=90)
+            return f'传票 {path.name} 第 {i + 1} 页 → {dst}'
         return ''
-    for i in range(len(head)):
-        one = fitz.open()
-        one.insert_pdf(head, from_page=i, to_page=i)
-        text = doc_text(one)
-        m = re.search(r'传\s*票', text) and WHEN.search(text)
-        if not m:
-            continue
-        y, mo, d, h, mi = int(m[1]), int(m[2]), int(m[3]), int(m[4]), int(m[5] or 0)
-        if dt.date(y, mo, d) < dt.datetime.now(BJ).date():
-            return f'传票 {path.name} 第 {i + 1} 页：{mo}月{d}日的开庭已过，不另存'
-        key = b.get('case_key') or re.sub(r'^\d+\.?', '', Path(b['folder']).name)
-        prefix = f'{mo}.{d}-{h}：{mi:02d}'
-        words = parties(key)
-        dup = [p for p in SUMMONS_DIR.rglob(prefix + '*') if not words or any(w in p.name for w in words)]
-        if dup:
-            return f'传票 {path.name} 第 {i + 1} 页：传票文件夹里已有 {dup[0].name}'
-        dst = SUMMONS_DIR / f"{prefix}（{key.replace('诉', 'VS')}）.jpg"
-        head[i].get_pixmap(dpi=200).save(dst, jpg_quality=90)
-        return f'传票 {path.name} 第 {i + 1} 页 → {dst}'
-    return ''
+    finally:
+        for h_doc in (head, doc if doc is not src else None, src):
+            if h_doc is not None:
+                try:
+                    h_doc.close()
+                except Exception:  # noqa: BLE001
+                    pass
 
 
 def ts_of(day):

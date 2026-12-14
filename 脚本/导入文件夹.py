@@ -40,7 +40,8 @@ def load(name):
 zb = load('在办判断')
 OUT = cfg.ROOT / '案件导入预览.xlsx'
 FOLDERS = cfg.ROOT / '日志' / '案件卷宗.json'
-TODAY = dt.date.today()
+BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
+TODAY = dt.datetime.now(BJ).date()
 
 DOC = re.compile(r'起诉状|答辩状|上诉状|反诉状|再审申请|仲裁申请|判决书|裁定书|调解书|裁决书|传票|应诉通知|举证通知|'
                  r'受理(案件)?通知|开庭通知|出庭通知|代理词|质证意见|证据目录|执行申请|强制执行申请')

@@ -27,7 +27,7 @@ import cfg  # noqa: E402
 
 PORT = cfg.get('面板.端口', 3351)
 MANIFEST = cfg.path('目录.送审收件清单')
-OPEN_ROOTS = cfg.paths('资料根目录') + [ROOT]
+OPEN_ROOTS = [r.resolve() for r in cfg.paths('资料根目录') + cfg.paths('目录.额外扫描目录') + [ROOT]]
 
 
 def load(name, file):
@@ -66,7 +66,10 @@ def _die(msg):
 ldg.die = _die
 mat.ldg.die = _die
 intake.ldg = ldg
-mat.微信库.LIVE = mat.微信库.LIVE.with_name('wx_live_mat_panel')
+intake.summons.ldg = ldg
+_task_lock = threading.Lock()
+_inbox_lock = threading.Lock()
+_session_lock = threading.Lock()
 
 
 def j(obj):
@@ -141,8 +144,9 @@ def _refresher():
         with _cond:
             _cond.wait_for(lambda: _live['gen'] > _live['done'], timeout=60)
             gen = _live['gen']
-        # 两个模块的 TODAY 在导入时定死，面板常驻多日后会按启动那天算剩余天数，日程进不了今明两天、待办误报逾期
-        morning.TODAY = ldg.TODAY = datetime.datetime.now(BJ).date()
+        # 各模块的 TODAY 在导入时定死，面板常驻多日后会按启动那天算剩余天数，日程进不了今明两天、待办误报逾期
+        today = datetime.datetime.now(BJ).date()
+        morning.TODAY = ldg.TODAY = intake.imp.TODAY = intake.imp.zb.TODAY = today
         try:
             agenda, tasks = _read_agenda(), _read_tasks()
         except BaseException as e:  # noqa: BLE001
@@ -173,7 +177,7 @@ def live(what, wait):
 
 def inbox_json():
     items = json.loads(MANIFEST.read_text(encoding='utf-8')) if MANIFEST and MANIFEST.exists() else []
-    since = (datetime.date.today() - datetime.timedelta(days=3)).isoformat()
+    since = (datetime.datetime.now(BJ).date() - datetime.timedelta(days=3)).isoformat()
     recent = [{k: i.get(k) for k in ('id', 'received', 'name', 'status', 'sender_name', 'unit', 'note', 'target', 'staged')}
               for i in items if str(i.get('received', '')) >= since or i.get('status') == '待归档']
     recent.sort(key=lambda i: i['received'] or '', reverse=True)
@@ -267,20 +271,21 @@ def task_add(b):
 
 
 def task_update(tid, b):
-    t = record('tasks', tid)
-    patch = {k: (b[k] or '') for k in ('title', 'due_date', 'assigned_to', 'priority', 'status', 'case_name') if k in b}
-    if patch.get('status') and patch['status'] not in TASK_STATUSES:
-        raise Fail('状态不对')
-    if patch.get('due_date') and not ldg.DATE.match(patch['due_date']):
-        raise Fail('截止日须为 YYYY-MM-DD')
-    finishing = patch.get('status') == '已完成' and t.get('status') != '已完成'
-    if finishing:
-        patch['completed_date'] = datetime.datetime.now(ldg.BJ).strftime('%Y-%m-%d %H:%M')
-    if b.get('note') or finishing:
-        today = datetime.datetime.now(ldg.BJ).date()
-        patch['description'] = (t.get('description') or '') + f"\n[面板 {today}] {b.get('note') or '标为已完成'}"
-    if patch:
-        ldg.call('PATCH', f'/api/tables/tasks/{tid}', patch)
+    with _task_lock:
+        t = record('tasks', tid)
+        patch = {k: (b[k] or '') for k in ('title', 'due_date', 'assigned_to', 'priority', 'status', 'case_name') if k in b}
+        if patch.get('status') and patch['status'] not in TASK_STATUSES:
+            raise Fail('状态不对')
+        if patch.get('due_date') and not ldg.DATE.match(patch['due_date']):
+            raise Fail('截止日须为 YYYY-MM-DD')
+        finishing = patch.get('status') == '已完成' and t.get('status') != '已完成'
+        if finishing:
+            patch['completed_date'] = datetime.datetime.now(ldg.BJ).strftime('%Y-%m-%d %H:%M')
+        if b.get('note') or finishing:
+            today = datetime.datetime.now(ldg.BJ).date()
+            patch['description'] = (t.get('description') or '') + f"\n[面板 {today}] {b.get('note') or '标为已完成'}"
+        if patch:
+            ldg.call('PATCH', f'/api/tables/tasks/{tid}', patch)
     return {'ok': True}
 
 
@@ -387,7 +392,7 @@ def nums_set(b):
     with _num_lock:
         data = nums()
         box, changed = data[cat], False
-        today = datetime.date.today().isoformat()
+        today = datetime.datetime.now(BJ).date().isoformat()
         live = set()
         incoming = {(it.get('key') or '').strip() for it in items}
         taken = {v['no'] for k, v in box['items'].items() if k in incoming}
@@ -469,7 +474,7 @@ def num_close(b):
         item = data[cat]['items'].get(key)
         if not item:
             raise Fail('编号表里没有这一项，等面板编完号再关')
-        item['closed'] = datetime.date.today().isoformat()
+        item['closed'] = datetime.datetime.now(BJ).date().isoformat()
         if members:
             item['members'] = sorted(set(item.get('members') or []) | set(members))
         tmp = NUMS.with_suffix('.tmp')
@@ -678,15 +683,16 @@ def inbox_status(iid, b):
         raise Fail('状态不对')
     if not MANIFEST or not MANIFEST.exists():
         raise Fail('未配置送审收件清单（config.json 的 目录.送审收件清单）')
-    items = json.loads(MANIFEST.read_text(encoding='utf-8'))
-    hit = next((i for i in items if str(i.get('id')) == str(iid)), None)
-    if not hit:
-        raise Fail('没有这一件')
-    hit['status'] = status
-    hit['note'] = b.get('note') or {'已人工处理': '面板标记已处理', '已忽略': '面板标记不是送审件'}.get(status, '')
-    tmp = MANIFEST.with_suffix('.tmp')
-    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding='utf-8')
-    os.replace(tmp, MANIFEST)
+    with _inbox_lock:
+        items = json.loads(MANIFEST.read_text(encoding='utf-8'))
+        hit = next((i for i in items if str(i.get('id')) == str(iid)), None)
+        if not hit:
+            raise Fail('没有这一件')
+        hit['status'] = status
+        hit['note'] = b.get('note') or {'已人工处理': '面板标记已处理', '已忽略': '面板标记不是送审件'}.get(status, '')
+        tmp = MANIFEST.with_name(f'{MANIFEST.name}.{os.getpid()}.{threading.get_ident()}.tmp')
+        tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding='utf-8')
+        os.replace(tmp, MANIFEST)
     return {'ok': True}
 
 
@@ -696,18 +702,21 @@ SESSION = ROOT / '日志' / '飞书会话.json'
 def chat_subject(text=''):
     """随身助理的会话对象：距上一句不到两小时接着同一个会话，超过就另起（省掉每句话都带全部历史的开销）。
     开头说「新话题」立即另起，说「接着」则不管隔多久都接上一个。"""
-    now = time.time()
-    try:
-        st = json.loads(SESSION.read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        st = {}
-    head = text.lstrip()[:4]
-    if not st.get('subject') or head.startswith('新话题') or (now - st.get('last', 0) > 7200 and not head.startswith('接着')):
-        st['subject'] = f'feishu-chat-{int(now)}'
-    st['last'] = now
-    SESSION.parent.mkdir(exist_ok=True)
-    SESSION.write_text(json.dumps(st), encoding='utf-8')
-    return st['subject']
+    with _session_lock:
+        now = time.time()
+        try:
+            st = json.loads(SESSION.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            st = {}
+        head = text.lstrip()[:4]
+        if not st.get('subject') or head.startswith('新话题') or (now - st.get('last', 0) > 7200 and not head.startswith('接着')):
+            st['subject'] = f'feishu-chat-{int(now)}'
+        st['last'] = now
+        SESSION.parent.mkdir(exist_ok=True)
+        tmp = SESSION.with_name(f'{SESSION.name}.{os.getpid()}.{threading.get_ident()}.tmp')
+        tmp.write_text(json.dumps(st), encoding='utf-8')
+        os.replace(tmp, SESSION)
+        return st['subject']
 
 
 def assist(b):
@@ -766,6 +775,19 @@ def draft(b):
 
 # ===== 录入：一句话或一份文件识别成日程、待办、案件，本人确认后写 =====
 UPLOADS = ROOT / '日志' / '录入上传'
+MAX_UPLOAD = 30 * 1024 * 1024
+
+
+def _clean_uploads():
+    if not UPLOADS.is_dir():
+        return
+    cut = time.time() - 7 * 86400
+    for f in UPLOADS.iterdir():
+        try:
+            if f.is_file() and f.stat().st_mtime < cut:
+                f.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def intake_parse(kind, b):
@@ -775,10 +797,16 @@ def intake_parse(kind, b):
         else:
             import base64
             name = re.sub(r'[\\/:*?"<>|\r\n]', '_', Path(b.get('name') or '文件').name)[:120]
-            raw = base64.b64decode((b.get('data') or '').split(',', 1)[-1])
+            payload = (b.get('data') or '').split(',', 1)[-1]
+            if len(payload) > MAX_UPLOAD * 4 // 3 + 16:
+                raise Fail('文件超过 30 MB，请直接放进卷宗目录')
+            raw = base64.b64decode(payload)
             if not raw:
                 raise Fail('文件是空的')
+            if len(raw) > MAX_UPLOAD:
+                raise Fail('文件超过 30 MB，请直接放进卷宗目录')
             UPLOADS.mkdir(parents=True, exist_ok=True)
+            _clean_uploads()
             p = UPLOADS / f"{datetime.datetime.now(BJ).strftime('%Y%m%d-%H%M%S')}-{name}"
             p.write_bytes(raw)
             r = intake.parse_file(p, name)
@@ -886,7 +914,8 @@ class Handler(BaseHTTPRequestHandler):
             elif len(p) == 4 and p[:2] == ['api', 'tasks'] and p[3] == 'update':
                 self.send(200, j(task_update(p[2], body)))
             elif len(p) == 4 and p[:2] == ['api', 'tasks'] and p[3] == 'sub-done':
-                ldg.sub_done(p[2], int(body.get('no') or 0), '面板勾选')
+                with _task_lock:
+                    ldg.sub_done(p[2], int(body.get('no') or 0), '面板勾选')
                 self.send(200, j({'ok': True}))
             elif len(p) == 4 and p[:2] == ['api', 'materials'] and p[3] in ('scan', 'collect'):
                 try:

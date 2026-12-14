@@ -60,12 +60,14 @@ def main():
         digest = hashlib.sha1(key.encode('utf-8')).hexdigest()[:10]
         events.append({'id': f'after-{digest}', 'type': 'hearing.after', 'subject': f'after-{digest}',
                        'summary': f"庭后跟进：{f['date'][5:]} {f['hearing']}"[:200], 'detail': json.dumps(f, ensure_ascii=False)})
-        done[key] = dt.datetime.now().isoformat(timespec='minutes')
+        done[key] = dt.datetime.now(ldg.BJ).isoformat(timespec='minutes')
     if not events:
         print('没事可做：前三天开过的庭都已跟进')
         return
     STATE.parent.mkdir(exist_ok=True)
-    STATE.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp = STATE.with_suffix('.tmp')
+    tmp.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp.replace(STATE)
     print(f'派出 {len(events)} 场庭后跟进：' + '；'.join(e['summary'][5:] for e in events))
     print()
     print('```agent-autoloop')

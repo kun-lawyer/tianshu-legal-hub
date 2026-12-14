@@ -71,8 +71,10 @@ DATE_PATTERNS = [
     re.compile(r'(?<![\d.])(?P<m>1[0-2]|0?[1-9])[/.](?P<d>3[01]|[12]\d|0?[1-9])(?![\d点时:：分])'),
     re.compile(r'(?P<rel>今天|今日|明天|明日|后天|大后天)'),
     re.compile(r'(?P<wk>下下|下个?|本|这个?)?\s*(?:周|星期|礼拜)(?P<wd>[一二三四五六日天1-7])'),
-    re.compile(rf'(?<![\d月])(?P<d>{NUM})\s*号'),
+    re.compile(rf'(?<![\d月第])(?P<d>{NUM})\s*号(?!\s*(?:法庭|审判庭|仲裁庭|楼|栋|幢|室|院|门|窗|口|机|线|路|巷|弄|街|道|码|段|区|号))'),
 ]
+NOT_TIME = re.compile(r'^\s*(?:小?时|分钟|钟头|[一-鿿]{0,2}(?:意见|要求|问题|建议|理由|说明|事项|注意|补充|提示|看法|想法|'
+                      r'原则|区别|变化|影响|内容|结论|情况|事实|焦点|疑问|风险|错误|缺陷|不足|优势|重点|要点|难点|特点|思路|方面))')
 TIME = re.compile(rf'(?P<p>上午|早上|中午|下午|晚上|傍晚)?\s*(?P<h>{NUM})\s*(?:[:：]\s*(?P<mm>\d{{2}})|[点时]\s*'
                   rf'(?P<frac>半|一刻|三刻|(?P<mi>{NUM})\s*分?)?)')
 
@@ -96,13 +98,29 @@ def find_date(s):
                     d += dt.timedelta(weeks=1)
             elif g.get('y'):
                 d = dt.date(int(g['y']), int(g['m']), int(g['d']))
+            elif g.get('m') is None:
+                day = num(g['d'])
+                y, mth, d = t.year, t.month, None
+                for _ in range(13):
+                    try:
+                        cand = dt.date(y, mth, day)
+                        if cand >= t:
+                            d = cand
+                            break
+                    except ValueError:
+                        pass
+                    mth = mth % 12 + 1
+                    y += mth == 1
+                if d is None:
+                    continue
             else:
-                mth = num(g['m']) if g.get('m') else t.month
-                d = dt.date(t.year, mth, num(g['d']))
-                if g.get('m') is None and d < t:
-                    d = (d.replace(day=1) + dt.timedelta(days=32)).replace(day=num(g['d']))
+                mth, day = num(g['m']), num(g['d'])
+                try:
+                    d = dt.date(t.year, mth, day)
+                except ValueError:
+                    d = dt.date(t.year + 1, mth, day)
                 if d < t - dt.timedelta(days=7):
-                    d = d.replace(year=t.year + 1)
+                    d = dt.date(t.year + 1, mth, day)
         except (ValueError, KeyError):
             continue
         return d, m.group(0)
@@ -111,6 +129,8 @@ def find_date(s):
 
 def find_time(s):
     for m in TIME.finditer(s):
+        if not m['p'] and not m['mm'] and not m['frac'] and NOT_TIME.match(s[m.end():]):
+            continue
         try:
             h = num(m['h'])
             mi = int(m['mm']) if m['mm'] else {'半': 30, '一刻': 15, '三刻': 45}.get(m['frac'] or '', None)
@@ -408,14 +428,28 @@ def under_roots(p):
     return any(p == r.resolve() or r.resolve() in p.parents for r in cfg.paths('资料根目录'))
 
 
+def _sha256(p):
+    import hashlib
+    h = hashlib.sha256()
+    with open(p, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def copy_in(src, folder, name):
     folder = Path(folder)
     if not under_roots(folder):
         raise ValueError('卷宗目录须在 config.json 的资料根目录下')
+    clean = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '_', Path(str(name or Path(src).name)).name).strip(' .')
+    if not clean or clean in ('.', '..'):
+        raise ValueError('文件名无效')
     folder.mkdir(parents=True, exist_ok=True)
-    dst = folder / name
+    dst = (folder / clean).resolve()
+    if dst.parent != folder.resolve():
+        raise ValueError('文件名不能包含路径')
     if dst.exists():
-        if dst.stat().st_size == Path(src).stat().st_size:
+        if dst.stat().st_size == Path(src).stat().st_size and _sha256(dst) == _sha256(src):
             return dst, False
         stem, n = dst.stem, 2
         while dst.exists():

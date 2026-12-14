@@ -37,7 +37,7 @@ WDA_REPO = 'LifeArchiveProject/WeChatDataAnalysis'
 STAMP = dt.datetime.now().strftime('%Y%m%d-%H%M%S')
 # 未启用的模块，其规则不装：脚本虽会安静退出，交给 Agent 的规则却会白白启动一轮
 MODULE_RULES = {'微信': ['微信待办', '微信材料收取'], '顾问单位': ['送审收件读取', '送审收件处理'],
-                '飞书': ['飞书助理'], '知识库': ['知识库刷新']}
+                '飞书': ['飞书助理'], '知识库': ['知识库刷新'], '天枢令': ['天枢令']}
 UNBUNDLED_SKILLS = ['guwen-review', 'law-opinion-writer', 'litigation-doc-generator']
 ANSWERS = {}
 
@@ -245,7 +245,7 @@ def step_agent():
         return {'kind': 'claude'}
     while True:
         tpl = ask('agent_command', '命令模板，用 {prompt} 代表交给它的指令，如 opencode run {prompt}')
-        parts = shlex.split(tpl, posix=False)
+        parts = [p.strip('"') for p in shlex.split(tpl, posix=False)]
         if '{prompt}' not in ' '.join(parts):
             print('   模板里要有 {prompt}。')
             if 'agent_command' in ANSWERS:
@@ -253,7 +253,7 @@ def step_agent():
             continue
         if not shutil.which(parts[0]):
             print(f'   提醒：当前找不到 {parts[0]}，请确认已安装并能在命令行直接运行。')
-        return {'kind': 'command', 'command': [p.strip('"') for p in parts], 'template': tpl}
+        return {'kind': 'command', 'command': parts, 'template': tpl}
 
 
 # 4 规则引擎
@@ -724,6 +724,8 @@ def step_rules(c, agent, oid):
     ex = json.loads((REPO / 'rules.example.json').read_text(encoding='utf-8'))
     worker = next((a['worker'] for a in cur.get('agents', {}).values() if a.get('worker')), socket.gethostname().lower())
     off = {m for m in ('微信', '顾问单位', '飞书') if not c.get(m, {}).get('启用')}
+    if not c.get('天枢令', {}).get('启用', True):
+        off.add('天枢令')
     if not c['工具'].get('知识库刷新脚本'):
         off.add('知识库')
     drop = {name for m in off for name in MODULE_RULES[m]}

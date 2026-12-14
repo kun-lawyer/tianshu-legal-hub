@@ -145,6 +145,41 @@ def render(rows, title, out, me):
     img.save(out)
 
 
+def write_voice_docx(out, title, note, items):
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt
+
+    def para(align=WD_ALIGN_PARAGRAPH.JUSTIFY, indent=True):
+        p = doc.add_paragraph()
+        pf = p.paragraph_format
+        pf.alignment, pf.line_spacing_rule, pf.line_spacing = align, WD_LINE_SPACING.EXACTLY, Pt(28)
+        pf.space_before = pf.space_after = Pt(0)
+        if indent:
+            pf.first_line_indent = Pt(28)
+        return p
+
+    def run(p, text, font='仿宋_GB2312', size=14, bold=False):
+        r = p.add_run(text)
+        r.font.name, r.font.size, r.bold = 'Times New Roman', Pt(size), bold
+        r._element.get_or_add_rPr().get_or_add_rFonts().set(qn('w:eastAsia'), font)
+
+    doc = Document()
+    for s in doc.sections:
+        s.top_margin = s.bottom_margin = Cm(2.54)
+        s.left_margin = s.right_margin = Cm(3.18)
+    p = para(WD_ALIGN_PARAGRAPH.CENTER, False)
+    p.paragraph_format.line_spacing = Pt(36)
+    run(p, title, '方正公文小标宋', 22)
+    run(para(), note, '楷体_GB2312', 12)
+    for head, text in items:
+        p = para()
+        run(p, head + '：', bold=True)
+        run(p, text)
+    doc.save(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--folder', required=True)
@@ -207,13 +242,12 @@ def main():
     texts = [t for _, s, t in rows if s not in me and (not t.startswith('[') or t.startswith('[语音转写]'))]
     voice_md = None
     if any(t.startswith('[语音') for _, _, t in rows):
-        voice_md = folder / f'语音转写（{day.month}.{day.day}）.md'
-        lines = [f'# 微信会话（含语音转写）：{who}  {day:%Y-%m-%d}', '',
-                 '> 语音由本机 FunASR 转写，人名、数字、术语可能识别有误；写进对外文书前回听原声核对。', '']
-        for ct, s, t in rows:
-            name = (ME or '我') if s in me else who
-            lines.append(f'- **{dt.datetime.fromtimestamp(ct, BJ):%H:%M:%S} {name}**：{t}')
-        voice_md.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        # 放进卷宗的产出默认出 Word，不出 md
+        voice_md = folder / f'语音转写（{day.month}.{day.day}）.docx'
+        write_voice_docx(voice_md, f'微信会话（含语音转写）：{who}  {day:%Y-%m-%d}',
+                         '语音由本机 FunASR 转写，人名、数字、术语可能识别有误；写进对外文书前回听原声核对。',
+                         [(f'{dt.datetime.fromtimestamp(ct, BJ):%H:%M:%S} {(ME or "我") if s in me else who}', t)
+                          for ct, s, t in rows])
     print('送审会话: ' + json.dumps({'image': str(img), 'voice_md': str(voice_md) if voice_md else None,
                                     'added': added, 'missing': missing,
                                     'client_text': texts}, ensure_ascii=False))

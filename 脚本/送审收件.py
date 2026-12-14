@@ -9,6 +9,7 @@
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -32,8 +33,6 @@ INBOX_SCRIPT = cfg.path('顾问单位.收件脚本')
 sys.path.insert(0, str(INBOX_SCRIPT.parent))
 from wechat_inbox import wechat_file_dirs  # noqa: E402
 
-# 12:00、17:30 与微信待办的摘取同时跑，各用各的解密目录，否则 Windows 不让覆盖被对方打开的库
-微信库.LIVE = 微信库.LIVE.with_name('wx_live_inbox')
 UNITS = cfg.inbox().get('单位', {})
 UNIT_DIRS = {k: v['目录'] for k, v in cfg.units().items()}
 ME = cfg.ME
@@ -43,7 +42,7 @@ MANIFEST = cfg.path('目录.送审收件清单')
 SENDERS = HERE.parent / '送审人.json'
 STATE = HERE.parent / '日志' / '送审收件状态.json'
 DOC = re.compile(r'\.(docx?|pdf|wps|zip|rar|7z)$', re.I)
-BJ = dt.timezone(dt.timedelta(hours=8))
+BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
 LOOKBACK = 3 * 86400
 # 启用前的积压只在晨报列出，不自动处理
 START = cfg.get('顾问单位.送审收件起始日', '') or ''
@@ -60,17 +59,36 @@ def base(name):
     return re.sub(r'\(\d+\)$', '', p.stem).strip() + p.suffix.lower()
 
 
+def _write_json(path, obj, **kw):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f'{path.name}.{os.getpid()}.tmp')
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, **kw), encoding='utf-8')
+    os.replace(tmp, path)
+
+
+def parse_received(s):
+    s = str(s or '').strip()
+    for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M'):
+        try:
+            return dt.datetime.strptime(s, fmt).replace(tzinfo=BJ)
+        except ValueError:
+            pass
+    return None
+
+
 def file_messages():
     contact = 微信库.connect('contact/contact.db')
     names = {u: (r or n or u) for u, r, n in contact.execute('SELECT username, remark, nick_name FROM contact')}
     since = int(time.time()) - LOOKBACK
     store = 微信库.account()[1]
     out = []
-    for i in range(10):
-        rel = f'message/message_{i}.db'
-        if not (store / rel).exists() or (store / rel).stat().st_mtime < since:
+    msg_dir = store / 'message'
+    # 只读分片库 message_<n>.db；message_fts.db、message_resource.db 没有 Name2Id.user_name
+    dbs = sorted(p for p in msg_dir.glob('message_*.db') if re.fullmatch(r'message_\d+\.db', p.name)) if msg_dir.is_dir() else []
+    for p in dbs:
+        if p.stat().st_mtime < since:
             continue
-        con = 微信库.connect(rel)
+        con = 微信库.connect(f'message/{p.name}')
         ids = {rid: u for rid, u in con.execute('SELECT rowid, user_name FROM Name2Id')}
         talker_of = {'Msg_' + hashlib.md5(u.encode()).hexdigest(): u for u in ids.values()}
         for (t,) in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'Msg_%'").fetchall():
@@ -110,7 +128,8 @@ def handled(item, msgs, senders):
     本人常直接在微信里审完回评审表、手工归档，收件清单不知道，会一直当成待归档。两条依据任一成立即算已处理：
     收件后本人向同一会话发过评审表；同一份文件已在该单位送审目录里。
     """
-    got = dt.datetime.strptime(item['received'], '%Y-%m-%d %H:%M').replace(tzinfo=BJ).timestamp()
+    got_dt = parse_received(item.get('received'))
+    got = got_dt.timestamp() if got_dt else 0
     origin = [m for m in msgs if m.get('sender') == item.get('sender') and base(m['title']) == base(item['name'])]
     talkers = {m['talker'] for m in origin}
     stem = re.sub(r'\(\d+\)$', '', Path(item['name']).stem).strip()
@@ -162,14 +181,17 @@ def main():
     for it in items:
         if it.get('status') != '待归档' or it.get('sender') or str(it.get('received', '')) < START:
             continue
-        got = dt.datetime.strptime(it['received'], '%Y-%m-%d %H:%M').replace(tzinfo=BJ).timestamp()
+        got_dt = parse_received(it.get('received'))
+        if not got_dt:
+            continue
+        got = got_dt.timestamp()
         near = [m for m in msgs if base(m['title']) == base(it['name']) and abs(m['time'] - got) < 86400]
         if near:
             m = min(near, key=lambda m: abs(m['time'] - got))
             it.update(sender=m['sender'], sender_name=m['sender_name'], chat=m['chat'])
             changed = True
     if changed:
-        MANIFEST.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding='utf-8')
+        _write_json(MANIFEST, items, indent=1)
 
     done_lines = []
     for it in items:
@@ -180,17 +202,17 @@ def main():
                 done_lines.append(f"{it['name']}：{why}")
                 changed = True
     if changed:
-        MANIFEST.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding='utf-8')
+        _write_json(MANIFEST, items, indent=1)
 
     events, notices, filed_lines = [], [], []
     pending = [i for i in items if i.get('status') == '待归档' and str(i.get('received', '')) >= START]
     # 同一发件人两小时内的件算一批
     batches = []
-    for it in sorted(pending, key=lambda i: (i.get('sender') or '', i['received'])):
+    for it in sorted(pending, key=lambda i: (i.get('sender') or '', i.get('received') or '')):
         last = batches[-1] if batches else None
-        if last and last[0].get('sender') == it.get('sender') and it.get('sender') and \
-                (dt.datetime.strptime(it['received'], '%Y-%m-%d %H:%M') -
-                 dt.datetime.strptime(last[-1]['received'], '%Y-%m-%d %H:%M')) <= dt.timedelta(hours=2):
+        t_cur, t_prev = parse_received(it.get('received')), parse_received(last[-1].get('received')) if last else None
+        if last and last[0].get('sender') == it.get('sender') and it.get('sender') and t_cur and t_prev and \
+                (t_cur - t_prev) <= dt.timedelta(hours=2):
             last.append(it)
         else:
             batches.append([it])
@@ -201,16 +223,20 @@ def main():
         if who and unit and who.get('person') and UNITS.get(unit, {}).get('送审目录') \
                 and not any(i.get('loose') for i in batch):
             res = run(['file', '--ids', ids, '--person', who['person'], '--unit', unit])
-            target = next((l.split('目标文件夹: ', 1)[1].split('（')[0] for l in res.stdout.splitlines()
-                           if l.startswith('目标文件夹: ')), '')
+            target = next((l.split('目标文件夹: ', 1)[1].removesuffix('（已存在，放入其中）').strip()
+                           for l in res.stdout.splitlines() if l.startswith('目标文件夹: ')), '')
             if res.returncode == 0 and target:
                 filed_lines.append(f"{who['person']}（{unit}）{len(batch)} 件 → {target}")
                 sess = next((l.split(': ', 1)[1] for l in res.stdout.splitlines() if l.startswith('送审会话: ')), '{}')
+                try:
+                    sess_obj = json.loads(sess)
+                except ValueError:
+                    sess_obj = {'raw': sess[:500]}
                 events.append({'id': f'filed-{ids}', 'type': 'inbox.filed', 'subject': 'inbox',
                                'summary': f"{who['person']} 送审 {len(batch)} 件"[:200],
                                'detail': json.dumps({'ids': [i['id'] for i in batch], 'unit': unit, 'person': who['person'],
                                                      'folder': target, 'files': [i['name'] for i in batch],
-                                                     '会话留底': json.loads(sess)},
+                                                     '会话留底': sess_obj},
                                                     ensure_ascii=False)[:4000]})
                 continue
         for i in batch:
@@ -227,8 +253,7 @@ def main():
             notices.append(f"{m['sender_name']}：{m['title']}")
             state['warned'].append(m['key'])
     state['warned'] = state['warned'][-500:]
-    STATE.parent.mkdir(exist_ok=True)
-    STATE.write_text(json.dumps(state, ensure_ascii=False), encoding='utf-8')
+    _write_json(STATE, state)
 
     receipt = {}
     if events:

@@ -47,12 +47,14 @@ def main():
         events.append({'id': f'prep-{digest}', 'type': 'hearing.prep', 'subject': f'hearing-{digest}',
                        'summary': f'{day.month}月{day.day}日 {time_} {name}'[:200],
                        'detail': json.dumps(detail, ensure_ascii=False)})
-        done[key] = dt.datetime.now().isoformat(timespec='minutes')
+        done[key] = dt.datetime.now(morning.BJ).isoformat(timespec='minutes')
     if not events:
         print('没事可做：七天内的开庭都已派过作战包')
         return
     STATE.parent.mkdir(exist_ok=True)
-    STATE.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp = STATE.with_suffix('.tmp')
+    tmp.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp.replace(STATE)
     print(f'派出 {len(events)} 份作战包：' + '；'.join(e['summary'] for e in events))
     print()
     print('```agent-autoloop')

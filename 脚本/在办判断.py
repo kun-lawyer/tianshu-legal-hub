@@ -29,7 +29,8 @@ import cfg  # noqa: E402
 fitz.TOOLS.mupdf_display_errors(False)
 # 本人勾过的清单不能被覆盖：重跑全量初判时另存一份新文件
 OUT = cfg.ROOT / '在办案件初判（新）.xlsx'
-TODAY = dt.date.today()
+BJ = dt.timezone(dt.timedelta(hours=cfg.TZ_HOURS))
+TODAY = dt.datetime.now(BJ).date()
 EXCLUDE = tuple(cfg.get('不盘点目录', []))
 DERIVED = {'.md', '.log', '.txt', '.json'}
 SKIP = {'.lnk', '.tmp', '.ini', '.db'}
@@ -128,7 +129,7 @@ def classify(folder):
             if p.suffix.lower() == '.md':
                 md_of[p.stem] = p
             try:
-                files.append((p, dt.date.fromtimestamp(p.stat().st_mtime)))
+                files.append((p, dt.datetime.fromtimestamp(p.stat().st_mtime, BJ).date()))
             except OSError:
                 pass
     originals = [(p, t) for p, t in files if p.suffix.lower() not in DERIVED]
@@ -231,7 +232,7 @@ def inventory():
     def row(src, unit, d):
         mt = max([f.stat().st_mtime for f in d.rglob('*') if f.is_file()] or [d.stat().st_mtime])
         return {'来源': src, '单位': unit, '名称': d.name, '目录': str(d),
-                '最近改动': dt.date.fromtimestamp(mt).isoformat()}
+                '最近改动': dt.datetime.fromtimestamp(mt, BJ).date().isoformat()}
     rows = []
     single, advisor = cfg.path('目录.单次案件'), cfg.path('目录.顾问单位')
     if single and single.is_dir():

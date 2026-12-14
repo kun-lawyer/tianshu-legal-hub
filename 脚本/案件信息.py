@@ -113,7 +113,11 @@ def text_of_file(p):
         if ext == '.docx':
             import docx
             d = docx.Document(str(p))
-            return '\n'.join(x.text for x in d.paragraphs[:60])
+            parts = [x.text for x in d.paragraphs[:60]]
+            for tb in d.tables[:10]:
+                for row in tb.rows:
+                    parts.extend(c.text for c in row.cells if c.text.strip())
+            return '\n'.join(parts)
         if ext == '.pdf':
             import pymupdf as fitz
             with fitz.open(p) as d:
@@ -149,7 +153,7 @@ def numbers_in(folder, limit=80):
     return found
 
 
-RANK = [('再', 4), ('终', 3), ('初', 2), ('仲', 2), ('执', 1), ('保', 0)]
+RANK = [(r'再', 5), (r'申', 4), (r'终', 3), (r'初', 2), (r'仲', 2), (r'执保|财保|行保|诉前保|保', 0), (r'执', 1)]
 
 
 def pick_no(found):
@@ -157,7 +161,7 @@ def pick_no(found):
     strong = {k: v for k, v in found.items() if v[0] >= 2}
     if not strong:
         return '', sorted(found, key=lambda k: -found[k][0])[:4]
-    level = lambda k: next((r for w, r in RANK if w in k), 0)  # noqa: E731
+    level = lambda k: next((r for w, r in RANK if re.search(w, k)), 0)  # noqa: E731
     order = sorted(strong, key=lambda k: (level(k), strong[k][1], strong[k][0]), reverse=True)
     if len(order) > 1 and level(order[0]) == level(order[1]) and abs(strong[order[0]][1] - strong[order[1]][1]) < 86400 and strong[order[0]][0] == strong[order[1]][0]:
         return '', order[:4]
@@ -267,7 +271,7 @@ def checks(folder, key, date=''):
 def check_set(key, on):
     done = read_json(CHECKED)
     if on:
-        done[key] = dt.date.today().isoformat()
+        done[key] = dt.datetime.now(cfg.TZ).date().isoformat()
     else:
         done.pop(key, None)
     write_json(CHECKED, done)

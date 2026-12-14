@@ -9,6 +9,7 @@
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -17,6 +18,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -91,7 +93,8 @@ def funasr_ready():
     py = cfg.path('工具.funasr_python')
     if not py or not py.exists():
         py = cfg.console_python()
-    subprocess.Popen([str(py), str(server)], cwd=server.parent, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    env = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
+    subprocess.Popen([str(py), str(server)], cwd=server.parent, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      **cfg.NO_WINDOW)
     for _ in range(90):
         time.sleep(2)
@@ -143,6 +146,8 @@ def voice_text(event):
         if not got:
             return '', f"语音下载失败：{bad[0][3:] if bad else '消息里没有语音'}"
         audio = got[0]
+        if not audio.suffix:
+            audio = audio.rename(audio.with_suffix('.opus'))
         if not funasr_ready():
             return '', '本机 FunASR 没起来' if FUNASR else '未配置语音转写（config.json 的 工具.funasr）'
         req = urllib.request.Request(FUNASR + '/transcribe', method='POST',
@@ -238,28 +243,47 @@ def submit(event_id, text):
 
 
 SESSION = Path(__file__).resolve().parent.parent / '日志' / '飞书会话.json'
+_session_lock = threading.Lock()
+_SMS_STRONG = re.compile(r'【[^】]{1,24}(?:法院|仲裁|执行)】|zxfw|12368|https?://\S*(?:court|zxfw|ssfw|rmfy)', re.I)
+_SMS_CASE = re.compile(r'[（(〔]20\d\d[）)〕]')
+_ASK_LEAD = re.compile(r'^(?:请)?(?:帮我|给我|查一下|查下|看看|看下|问一下|问下|请问|提醒|整理|核对|起草|写一?份)')
+_ASK_TAIL = re.compile(r'(?:吗|没有|了吗|呢|[？?])$')
 
 
-def chat_subject(text=''):
+def is_court_sms(text):
+    if _SMS_STRONG.search(text):
+        return True
+    if not (COURT_HINT.search(text) and re.search(r'送达|传票|电子文书|签收|验证码', text)):
+        return False
+    clean = re.sub(r'^\[以下据飞书语音转写[^\]]*\]\s*', '', text).strip()
+    if not _SMS_CASE.search(clean) and 'http' not in clean and (_ASK_LEAD.search(clean) or _ASK_TAIL.search(clean)):
+        return False
+    return True
+
+
+def chat_subject(text='', key_text=None):
     """随身助理的会话对象：距上一句不到两小时接着同一个会话，超过就另起（省掉每句话都带全部历史的开销）。
     开头说「新话题」立即另起，说「接着」则不管隔多久都接上一个。"""
-    now = time.time()
-    try:
-        st = json.loads(SESSION.read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        st = {}
-    head = text.lstrip()[:4]
-    if not st.get('subject') or head.startswith('新话题') or (now - st.get('last', 0) > 7200 and not head.startswith('接着')):
-        st['subject'] = f'feishu-chat-{int(now)}'
-    st['last'] = now
-    SESSION.parent.mkdir(exist_ok=True)
-    SESSION.write_text(json.dumps(st), encoding='utf-8')
-    return st['subject']
+    with _session_lock:
+        now = time.time()
+        try:
+            st = json.loads(SESSION.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            st = {}
+        head = (text if key_text is None else key_text).lstrip()[:4]
+        if not st.get('subject') or head.startswith('新话题') or (now - st.get('last', 0) > 7200 and not head.startswith('接着')):
+            st['subject'] = f'feishu-chat-{int(now)}'
+        st['last'] = now
+        SESSION.parent.mkdir(exist_ok=True)
+        tmp = SESSION.with_name(f'{SESSION.name}.{os.getpid()}.{threading.get_ident()}.tmp')
+        tmp.write_text(json.dumps(st), encoding='utf-8')
+        os.replace(tmp, SESSION)
+        return st['subject']
 
 
-def submit_task(message_id, text):
+def submit_task(message_id, text, key_text=None):
     first = text.splitlines()[0] if text else ''
-    body = {'id': f'task-{message_id}', 'type': 'assistant.task', 'subject': chat_subject(text),
+    body = {'id': f'task-{message_id}', 'type': 'assistant.task', 'subject': chat_subject(text, key_text),
             'summary': first[:200], 'detail': text[:4000]}
     req = urllib.request.Request(CONFIG['url'].rstrip('/') + '/v1/events', method='POST',
                                  data=json.dumps(body, ensure_ascii=False).encode('utf-8'),
@@ -284,6 +308,7 @@ def handle(line):
     if bad:
         reply(f'有 {len(bad)} 个图片／文件没下载下来（{bad[0][3:80]}），请重发或改发文字。')
         log(f"附件下载失败 id={event.get('message_id')}：{bad}")
+    raw_text = ''
     if mtype == 'audio':
         heard, err = voice_text(event)
         if not heard:
@@ -292,9 +317,10 @@ def handle(line):
             return
         reply(f'听到的是：{heard}')
         log(f'语音转写：{heard[:40]}')
+        raw_text = heard
         text = f'[以下据飞书语音转写，人名、数字可能有误] {heard}'
     else:
-        text = message_text(event).strip()
+        text = raw_text = message_text(event).strip()
     if not text:
         # 单发的图片、文件先存着，等本人补一句要办什么
         if files:
@@ -305,11 +331,11 @@ def handle(line):
             log(f"不支持的消息类型 {mtype} id={event.get('message_id')} content={(event.get('content') or '')[:120]}")
         return
     files = take_pending() + files
-    if not (COURT_HINT.search(text) and re.search(r'【.*(法院|仲裁)】|zxfw|送达|传票', text)):
+    if not is_court_sms(text):
         # 不是法院短信就是交给随身助理的活：同一会话接着上一轮做
         try:
             resp = submit_task(event.get('message_id') or hashlib.sha256(text.encode()).hexdigest()[:16],
-                               with_files(text, files))
+                               with_files(text, files), key_text=raw_text)
         except (urllib.error.URLError, OSError, ValueError) as e:
             reply(f'中台没接上，这条没交出去：{e}')
             log(f'任务提交失败：{e}')
@@ -334,8 +360,16 @@ def handle(line):
     log(f"提交 sms-{digest} → 事件 {resp.get('event')} routed={resp.get('routed')} dup={resp.get('duplicate')}")
 
 
+def _handle_safe(line):
+    try:
+        handle(line)
+    except Exception as e:  # noqa: BLE001
+        log(f'处理出错：{e}')
+
+
 def main():
     log('启动')
+    pool = ThreadPoolExecutor(max_workers=4)
     while True:
         # stdin 保持打开：lark-cli consume 在 stdin 关闭时退出
         proc = subprocess.Popen(LARK + ['event', 'consume', 'im.message.receive_v1', '--as', 'bot'],
@@ -344,10 +378,7 @@ def main():
         for line in proc.stdout:
             line = line.strip()
             if line.startswith('{'):
-                try:
-                    handle(line)
-                except Exception as e:  # noqa: BLE001
-                    log(f'处理出错：{e}')
+                pool.submit(_handle_safe, line)
         code = proc.wait()
         log(f'监听退出（{code}），10 秒后重启')
         time.sleep(10)

@@ -119,7 +119,10 @@ def cmd_snap(_):
     """从中台运行记录补登：回执里提到的目录和文件，运行期间新写出的稿都登记。"""
     reg = load()
     con = sqlite3.connect(f'file:{HUB_DB}?mode=ro', uri=True)
-    rows = [json.loads(d) for (d,) in con.execute("select data from projections where collection='runs'")]
+    try:
+        rows = [json.loads(d) for (d,) in con.execute("select data from projections where collection='runs'")]
+    finally:
+        con.close()
     rows = [r for r in rows if r.get('id', 0) > reg.get('last_run', 0) and r.get('state') == 'done' and r.get('finished_at')]
     n = 0
     for r in sorted(rows, key=lambda r: r['id']):
@@ -148,17 +151,27 @@ def cmd_snap(_):
     print(f'没事可做：没有新出的稿' if not n else f'补登 {n} 份')
 
 
+_VER_TAIL = re.compile(r'(?:[（(](?:初稿|定稿|修改[^）)]*|修订[^）)]*|改[^）)]*|已改[^）)]*|最终[^）)]*|审定[^）)]*|\d{1,8})[）)]|[\s_-]*(?:v\d+|20\d{6}|\d{4}))+$', re.I)
+
+
+def _clean_stem(s):
+    return _VER_TAIL.sub('', s).strip() or s
+
+
 def versions(key, info, reg):
     """本人改后的版本：原文件被改写，或同目录登记之后出现的相近文件。"""
     p, out = Path(key), []
     if p.exists() and digest(p) != info['hash']:
         out.append(p)
-    stem = re.sub(r'（初稿）|（定稿）|\(\d\)|v\d+$', '', p.stem)
+    stem = _clean_stem(p.stem)
     if p.parent.is_dir():
         for f in p.parent.iterdir():
             if f == p or f.suffix.lower() not in EXT or SKIP.search(f.name) or str(f) in reg['files']:
                 continue
-            if f.stat().st_mtime > info['mtime'] + 60 and difflib.SequenceMatcher(None, stem, f.stem).ratio() >= 0.6:
+            cand = _clean_stem(f.stem)
+            if f.stat().st_mtime > info['mtime'] + 60 and max(
+                    difflib.SequenceMatcher(None, stem, f.stem).ratio(),
+                    difflib.SequenceMatcher(None, stem, cand).ratio()) >= 0.6:
                 out.append(f)
     return out
 

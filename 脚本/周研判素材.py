@@ -57,7 +57,7 @@ def new_folders(known):
              for sub in unit.iterdir() if sub.is_dir() and jd.re.search(r'诉讼|仲裁|执行|案件|被诉', sub.name)]
     for r in roots:
         for d in r.iterdir():
-            if d.is_dir() and str(d) not in known and (TODAY - dt.date.fromtimestamp(d.stat().st_ctime)).days <= 30:
+            if d.is_dir() and str(d) not in known and (TODAY - dt.datetime.fromtimestamp(d.stat().st_ctime, BJ).date()).days <= 30:
                 out.append(str(d))
     return out
 
@@ -67,7 +67,7 @@ def our_last_work(folder):
     for root, _, names in os.walk(folder):
         for n in names:
             if WORK_FILE.search(n) and not n.lower().endswith(('.md', '.log')):
-                t = dt.date.fromtimestamp(os.path.getmtime(os.path.join(root, n)))
+                t = dt.datetime.fromtimestamp(os.path.getmtime(os.path.join(root, n)), BJ).date()
                 if not best or t > best[1]:
                     best = (n, t)
     return best

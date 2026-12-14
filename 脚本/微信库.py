@@ -12,6 +12,8 @@ import json
 import os
 import sqlite3
 import struct
+import threading
+import time
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -108,7 +110,20 @@ def _wal_pages(wal_path):
 SHARED = cfg.TMP / 'wx_shared'
 
 
-def decrypt(rel):
+def _valid_sqlite(p):
+    con = None
+    try:
+        con = sqlite3.connect(f'file:{p}?mode=ro', uri=True)
+        con.execute('SELECT name FROM sqlite_master LIMIT 1').fetchall()
+        return True
+    except sqlite3.DatabaseError:
+        return False
+    finally:
+        if con is not None:
+            con.close()
+
+
+def decrypt(rel, force=False):
     """把 db_storage 下的某个库（如 'message/message_0.db'）连同 WAL 解密到临时目录，返回明文库路径。
 
     各脚本共用一份：文件名带源库和 WAL 的大小、修改时间，源库没变就直接用现成的，不重复解密；
@@ -117,38 +132,58 @@ def decrypt(rel):
     raw, store = account()
     src = store / rel
     wal_path = src.with_name(src.name + '-wal')
-    sig = '-'.join(f'{st.st_size:x}{int(st.st_mtime * 1000):x}' for st in (q.stat() for q in (src, wal_path) if q.exists()))
     stem = rel.replace('/', '__')
-    dst = SHARED / f'{stem}.{hashlib.sha1(sig.encode()).hexdigest()[:12]}.db'
     SHARED.mkdir(exist_ok=True)
-    if dst.exists():
-        return dst
-    data = src.read_bytes()
-    enc_key = _keys(raw, data[:PAGE])
-    wal = _wal_pages(wal_path)
-    npages = max(len(data) // PAGE, max(wal, default=0))
-    tmp = SHARED / f'{stem}.{os.getpid()}.tmp'
-    with tmp.open('wb') as out:
-        for i in range(npages):
-            pgno = i + 1
-            page = wal.get(pgno) or data[i * PAGE:(i + 1) * PAGE]
-            if len(page) < PAGE:
-                break
-            out.write(_decrypt_page(enc_key, page, pgno))
-    try:
-        os.replace(tmp, dst)
-    except OSError:  # 另一个进程刚写好同一份并已打开
-        tmp.unlink(missing_ok=True)
-    for old in SHARED.glob(f'{stem}.*.db'):
-        if old != dst:
+    for attempt in range(2):
+        sig = '-'.join(f'{st.st_size:x}{int(st.st_mtime * 1000):x}' for st in (q.stat() for q in (src, wal_path) if q.exists()))
+        dst = SHARED / f'{stem}.{hashlib.sha1(sig.encode()).hexdigest()[:12]}.db'
+        if dst.exists():
+            if not force and _valid_sqlite(dst):
+                return dst
             try:
-                old.unlink()
-                for tail in ('-shm', '-wal'):
-                    old.with_name(old.name + tail).unlink(missing_ok=True)
+                dst.unlink()
             except OSError:
                 pass
-    return dst
+        data = src.read_bytes()
+        enc_key = _keys(raw, data[:PAGE])
+        wal = _wal_pages(wal_path)
+        npages = max(len(data) // PAGE, max(wal, default=0))
+        tmp = SHARED / f'{stem}.{os.getpid()}.{threading.get_ident()}.tmp'
+        with tmp.open('wb') as out:
+            for i in range(npages):
+                pgno = i + 1
+                page = wal.get(pgno) or data[i * PAGE:(i + 1) * PAGE]
+                if len(page) < PAGE:
+                    break
+                out.write(_decrypt_page(enc_key, page, pgno))
+        if not _valid_sqlite(tmp):
+            tmp.unlink(missing_ok=True)
+            if attempt == 0:
+                time.sleep(0.2)
+                continue
+            raise sqlite3.DatabaseError(f'解密微信库校验失败（可能正在 checkpoint）：{rel}')
+        try:
+            os.replace(tmp, dst)
+        except OSError:  # 另一个进程刚写好同一份并已打开
+            tmp.unlink(missing_ok=True)
+        for old in SHARED.glob(f'{stem}.*.db'):
+            if old != dst:
+                try:
+                    old.unlink()
+                    for tail in ('-shm', '-wal'):
+                        old.with_name(old.name + tail).unlink(missing_ok=True)
+                except OSError:
+                    pass
+        return dst
+    raise sqlite3.DatabaseError(f'解密微信库失败：{rel}')
 
 
 def connect(rel):
-    return sqlite3.connect(f'file:{decrypt(rel)}?mode=ro', uri=True)
+    p = decrypt(rel)
+    try:
+        con = sqlite3.connect(f'file:{p}?mode=ro', uri=True)
+        con.execute('SELECT name FROM sqlite_master LIMIT 1').fetchall()
+        return con
+    except sqlite3.DatabaseError:
+        p = decrypt(rel, force=True)
+        return sqlite3.connect(f'file:{p}?mode=ro', uri=True)

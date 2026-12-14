@@ -63,8 +63,9 @@ def case_dirs():
 
 def search(words):
     """返回 [(得分, 目录, 理由)]，高分在前。"""
-    numbers = [norm(w) for w in words if re.search(r'\d{4}.*[民刑行执赔破仲].*\d+', w)]
-    names = [w for w in words if w not in numbers and len(w) >= 2]
+    num_raw = {w for w in words if re.search(r'\d{4}.*[民刑行执赔破仲].*\d+', w)}
+    numbers = [norm(w) for w in words if w in num_raw]
+    names = [w for w in words if w not in num_raw and len(w) >= 2]
     scored = []
     for d in case_dirs():
         score, why = 0, []
